@@ -26,6 +26,26 @@ def harden_process() -> None:
         pass
 
 
+def child_env(base: dict | None = None) -> dict:
+    """Environment for system helper programs (Tesseract, LibreOffice, veraPDF).
+
+    A frozen (PyInstaller) app points LD_LIBRARY_PATH / DYLD_* at its own bundled libraries; a system
+    program started with that environment loads the app's copies instead of its own and can fail or
+    crash (seen with Tesseract on Kali and Ubuntu). Restore the values the user's session had."""
+    env = dict(os.environ if base is None else base)
+    for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH"):
+        orig = env.pop(var + "_ORIG", None)        # PyInstaller saves the pre-launch value here
+        if getattr(sys, "frozen", False) or orig is not None:
+            if orig:
+                env[var] = orig
+            else:
+                env.pop(var, None)
+    for var in ("PYTHONPATH", "PYTHONHOME", "QT_PLUGIN_PATH", "QML2_IMPORT_PATH"):
+        env.pop(var, None)
+    env["NoDefaultCurrentDirectoryInExePath"] = "1"
+    return env
+
+
 def _norm(p: str | os.PathLike) -> str:
     return os.path.normcase(os.path.realpath(str(p)))
 

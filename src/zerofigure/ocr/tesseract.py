@@ -362,7 +362,8 @@ def cli_safe_path(path: str | os.PathLike) -> str | None:
 
 # ---------------------------------------------------------------------------------------- execution
 def _env() -> dict[str, str]:
-    env = dict(os.environ)
+    from zerofigure.security.executables import child_env
+    env = child_env()      # system library paths, not the frozen app's bundled ones
     env["OMP_THREAD_LIMIT"] = "1"
     env.pop("TESSDATA_PREFIX", None)  # we always pass --tessdata-dir explicitly
     return env

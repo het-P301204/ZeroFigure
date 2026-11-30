@@ -106,7 +106,7 @@ jobs:
           import json
           r = json.load(open("/tmp/selftest.json"))
           for t in r["results"]:
-              print(("PASS" if t["passed"] else "FAIL"), t["op"], t.get("status"))
+              print(("PASS" if t["passed"] else "FAIL"), t["op"], t.get("status"), "-", (t.get("message") or t.get("error") or "")[:300])
           print("platform:", r.get("platform"))
           raise SystemExit(0 if r["passed"] else 1)
           EOF

@@ -1218,7 +1218,9 @@ def run_verapdf(exe: str, pdf_path: str, level: str, ctx: TaskContext) -> dict:
         return {"ran": False, "error": "the temporary path contains characters that cannot be passed safely"}
     args = [exe, "--flavour", level, "--format", "mrr", str(work)]
     try:
+        from zerofigure.security.executables import child_env
         proc = subprocess.run(args, shell=False, capture_output=True, timeout=VERAPDF_TIMEOUT, cwd=os.path.dirname(str(work)),
+                              env=child_env(),
                               stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         return {"ran": False, "error": f"veraPDF did not finish within {VERAPDF_TIMEOUT} s"}

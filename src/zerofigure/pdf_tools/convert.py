@@ -912,10 +912,8 @@ def task_office_to_pdf(params: dict, ctx: TaskContext) -> dict:
     ctx.check()
     ctx.progress(None, "Converting with LibreOffice", src.name)
     cmd = _office_command(exe, staged, out_dir_tmp, profile)
-    env = dict(os.environ)
-    env.pop("PYTHONPATH", None)
-    env.pop("PYTHONHOME", None)
-    env["NoDefaultCurrentDirectoryInExePath"] = "1"
+    from zerofigure.security.executables import child_env
+    env = child_env()      # system library paths, no Python/Qt variables of the frozen app
     for k in ("http_proxy", "https_proxy", "ftp_proxy", "HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY"):
         env[k] = "http://127.0.0.1:9"
     _seed_office_profile(profile)

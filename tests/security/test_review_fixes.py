@@ -154,3 +154,14 @@ def test_result_messages_drop_folders_on_every_platform():
     assert "jane" not in out["message"] and "Acme" not in out["message"]
     assert "tax return.pdf" in out["message"] and "y.pdf" in out["message"]
     assert "zf-123" not in out["warnings"][0]
+
+
+def test_helper_programs_get_the_system_library_path(monkeypatch):
+    """A frozen app must not hand its bundled library folder to Tesseract/LibreOffice."""
+    import sys as _sys
+    monkeypatch.setattr(_sys, "frozen", True, raising=False)
+    env = X.child_env({"LD_LIBRARY_PATH": "/opt/zerofigure/_internal", "LD_LIBRARY_PATH_ORIG": "/usr/local/lib",
+                       "DYLD_LIBRARY_PATH": "/Applications/ZeroFigure.app/Contents/Frameworks",
+                       "PYTHONHOME": "/opt/zerofigure/_internal", "PATH": "/usr/bin"})
+    assert env["LD_LIBRARY_PATH"] == "/usr/local/lib"
+    assert "DYLD_LIBRARY_PATH" not in env and "PYTHONHOME" not in env and env["PATH"] == "/usr/bin"

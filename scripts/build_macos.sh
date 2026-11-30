@@ -37,12 +37,12 @@ codesign --verify --deep --strict "$APP"
 
 step "Self-test of the packaged app"
 REPORT="build/selftest_macos.json"
-"$APP/Contents/MacOS/ZeroFigure" --selftest "$REPORT"
+"$APP/Contents/MacOS/ZeroFigure" --selftest "$REPORT" || true
 "$PY" - "$REPORT" <<'EOF'
 import json, sys
 r = json.load(open(sys.argv[1]))
 for t in r["results"]:
-    print(f"  {'PASS' if t['passed'] else 'FAIL'}  {t['op']:<18} {t.get('status')}")
+    print(f"  {'PASS' if t['passed'] else 'FAIL'}  {t['op']:<18} {t.get('status')}  {(t.get('message') or t.get('error') or '')[:300]}")
 print("self-test:", "passed" if r["passed"] else "FAILED")
 sys.exit(0 if r["passed"] else 1)
 EOF

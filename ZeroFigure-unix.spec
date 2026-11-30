@@ -10,7 +10,7 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules
 
 ROOT = Path(SPECPATH)
-BUNDLE = ROOT / "build" / "bundle"
+BUNDLE_DIR = ROOT / "build" / "bundle"   # not "BUNDLE": that name is PyInstaller's .app builder
 sys.path.insert(0, str(ROOT / "src"))
 from zerofigure import __version__  # noqa: E402
 
@@ -24,8 +24,8 @@ datas = [
     (str(ROOT / "TERMS_OF_USE.md"), "."),
     (str(ROOT / "SECURITY.md"), "."),
 ]
-if (BUNDLE / "licenses").is_dir():
-    datas.append((str(BUNDLE / "licenses"), "licenses"))
+if (BUNDLE_DIR / "licenses").is_dir():
+    datas.append((str(BUNDLE_DIR / "licenses"), "licenses"))
 
 
 def _package_modules(pkg_dir: Path, prefix: str) -> list:
