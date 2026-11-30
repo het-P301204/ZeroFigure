@@ -15,18 +15,30 @@ _SECRET_RE = re.compile(
     r"(\"[^\"]*\"|'[^']*'|[^,\s}]+)")
 
 
+# Absolute file paths reveal document names and folder structure; logs keep only "<path>.ext".
+_WIN_PATH_RE = re.compile(r"(?i)(?:\\\\\?\\)?(?:[a-z]:\\|\\\\[^\\\s'\"]+\\)[^'\"\r\n<>|*?]*?(\.[a-z0-9]{1,5})?(?=['\"\r\n,)]|\s*$|\s+(?:failed|could|is|was|not)\b)")
+_POSIX_PATH_RE = re.compile(r"(?<![\w.])/(?:Users|home|private|var|tmp|Volumes)/[^'\"\r\n]*?(\.[A-Za-z0-9]{1,5})?(?=['\"\r\n,)]|\s*$)")
+
+
 def redact(text: str) -> str:
-    return _SECRET_RE.sub(lambda m: m.group(1) + "'***'", text)
+    text = _SECRET_RE.sub(lambda m: m.group(1) + "'***'", text)
+    text = _WIN_PATH_RE.sub(lambda m: "<path>" + (m.group(1) or ""), text)
+    text = _POSIX_PATH_RE.sub(lambda m: "<path>" + (m.group(1) or ""), text)
+    return text
 
 
 class RedactingFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             msg = record.getMessage()
+            if record.exc_info:          # tracebacks quote exception messages that may contain paths
+                import traceback
+                msg = msg + "\n" + "".join(traceback.format_exception(*record.exc_info, limit=12))
+                record.exc_info = None
+                record.exc_text = None
             red = redact(msg)
-            if red != msg:
-                record.msg = red
-                record.args = ()
+            record.msg = red
+            record.args = ()
         except Exception:
             pass
         return True

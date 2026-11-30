@@ -1,10 +1,12 @@
-; ZeroFigure — Inno Setup 6 script
+; ZeroFigure - Inno Setup 6 script
 ; Per-user install by default (no administrator rights); all-users install available from the
 ; privileges dialog. Explorer integration is optional, per-user and removed on uninstall.
 
 #define AppName "ZeroFigure"
-#define AppVersion "1.0.0"
-#define AppPublisher "ZeroFigure"
+#ifndef AppVersion
+  #define AppVersion "1.1.0"
+#endif
+#define AppPublisher "Het Patel"
 #define AppExe "ZeroFigure.exe"
 
 [Setup]
@@ -13,7 +15,8 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
-AppComments=Less Size. Same Substance. Offline PDF compression, optimisation and security.
+AppComments=Less Size. Same Substance. Offline PDF compression, optimisation and security. Made by Het.
+AppCopyright=(c) 2026 Het Patel. Free software under the GNU AGPL-3.0.
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription={#AppName} Setup
 DefaultDirName={autopf}\{#AppName}
@@ -56,6 +59,8 @@ Source: "..\dist\ZeroFigure\*"; DestDir: "{app}"; Flags: ignoreversion recursesu
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\USER_GUIDE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\PRIVACY_POLICY.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\TERMS_OF_USE.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Less Size. Same Substance."

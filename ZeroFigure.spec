@@ -19,6 +19,9 @@ datas = [
     (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),
     (str(ROOT / "USER_GUIDE.md"), "."),
     (str(ROOT / "README.md"), "."),
+    (str(ROOT / "PRIVACY_POLICY.md"), "."),
+    (str(ROOT / "TERMS_OF_USE.md"), "."),
+    (str(ROOT / "SECURITY.md"), "."),
     (str(BUNDLE / "licenses"), "licenses"),
 ]
 if (BUNDLE / "tesseract" / "tesseract.exe").exists():

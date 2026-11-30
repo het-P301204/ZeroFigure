@@ -1,0 +1,133 @@
+name: Linux build
+
+# Builds the Linux app on Ubuntu 22.04 (glibc 2.35, so it runs on that and newer), runs the tests,
+# the packaged self-test and a headless start-up check, then installs the .deb on Kali Linux and on
+# Ubuntu and runs the self-test there. Release tags attach the .deb and .tar.gz to the release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+            libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-shape0 libegl1 libgl1 libfontconfig1 libdbus-1-3 fonts-dejavu-core
+
+      - name: Python dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt pyinstaller pytest
+
+      - name: Test suite
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: .venv/bin/python -m pytest -p no:cacheprovider -o addopts="" -q tests/unit tests/security
+
+      - name: Build app, tar.gz and .deb
+        run: |
+          chmod +x scripts/build_linux.sh
+          ./scripts/build_linux.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZeroFigure-linux-x86_64
+          path: |
+            dist/linux/*.deb
+            dist/linux/*.tar.gz
+            dist/linux/SHA256SUMS-linux.txt
+            build/selftest_linux.json
+            build/smoke_linux.png
+
+  install-test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["kalilinux/kali-rolling", "ubuntu:24.04", "debian:12"]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZeroFigure-linux-x86_64
+          path: pkg
+
+      - name: Install the .deb with apt (pulls its dependencies)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y ./pkg/dist/linux/zerofigure_*_amd64.deb tesseract-ocr python3
+          dpkg -s zerofigure | head -5
+
+      - name: Self-test of the installed app
+        run: |
+          zerofigure --selftest /tmp/selftest.json || true
+          python3 - <<'EOF'
+          import json
+          r = json.load(open("/tmp/selftest.json"))
+          for t in r["results"]:
+              print(("PASS" if t["passed"] else "FAIL"), t["op"], t.get("status"))
+          print("platform:", r.get("platform"))
+          raise SystemExit(0 if r["passed"] else 1)
+          EOF
+
+      - name: Start-up check (window renders, headless)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          timeout 180 zerofigure --no-intro --size 1280x800 --screenshot /tmp/smoke.png
+          test "$(stat -c %s /tmp/smoke.png)" -gt 20000
+
+      - name: Per-user install from the tar.gz
+        run: |
+          mkdir -p /tmp/t && tar -xzf pkg/dist/linux/ZeroFigure-*-linux-x86_64.tar.gz -C /tmp/t
+          cd /tmp/t/ZeroFigure-*-linux-x86_64 && ./install.sh
+          test -x "$HOME/.local/opt/zerofigure/ZeroFigure"
+          test -f "$HOME/.local/share/applications/zerofigure.desktop"
+          ./uninstall.sh < /dev/null
+          test ! -e "$HOME/.local/opt/zerofigure"
+
+      - name: Remove the .deb cleanly
+        run: |
+          apt-get remove -y zerofigure
+          test ! -e /opt/zerofigure/ZeroFigure
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ strategy.job-index }}
+          path: /tmp/smoke.png
+          if-no-files-found: ignore
+
+  release:
+    needs: [build, install-test]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZeroFigure-linux-x86_64
+          path: pkg
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" pkg/dist/linux/*.deb pkg/dist/linux/*.tar.gz \
+            pkg/dist/linux/SHA256SUMS-linux.txt --clobber --repo "${GITHUB_REPOSITORY}"

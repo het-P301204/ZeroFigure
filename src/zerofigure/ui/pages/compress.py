@@ -72,7 +72,7 @@ class AnalysisCard(Card):
             return
         imgs = d.get("images") or {}
         fonts = d.get("fonts") or {}
-        rows = [("Size", human_size(d.get("size"))), ("Pages", str(d.get("pages", "—"))),
+        rows = [("Size", human_size(d.get("size"))), ("Pages", str(d.get("pages", "-"))),
                 ("Images", f"{imgs.get('count', 0)} · {human_size(imgs.get('total_bytes', 0))}")]
         if imgs.get("max_dpi"):
             rows.append(("Image resolution", f"up to {int(imgs['max_dpi'])} dpi"))
@@ -93,7 +93,7 @@ class OutputPanel(Card):
         self.lay.addWidget(Text("Output", "section", "text"))
         self.est_title = Text("Estimated result", "small", "text_2")
         self.lay.addWidget(self.est_title)
-        self.est_value = Text("—", "metric", "text", tabular=True)
+        self.est_value = Text("-", "metric", "text", tabular=True)
         self.lay.addWidget(self.est_value)
         self.est_sub = Text("Add a PDF to see an estimate", "caption", "text_3", wrap=True)
         self.lay.addWidget(self.est_sub)
@@ -109,7 +109,7 @@ class OutputPanel(Card):
         self._est_bytes = 0
 
     def _render(self) -> None:
-        self.est_value.setText(human_size(self.anim.value) if self._est_bytes else "—")
+        self.est_value.setText(human_size(self.anim.value) if self._est_bytes else "-")
 
     def set_estimate(self, est: int | None, original: int, confidence: str | None, note: str) -> None:
         if est:
@@ -230,7 +230,7 @@ class CompressPage(ToolPage):
         self.output.mode_line.setText(self.opts_mode.describe())
         if files:
             first = files[0]
-            out = ctx().output_path(first, "compress", out_dir=self.out_picker.resolve(first))
+            out = self.out_picker.output_path(first, "compress")
             more = f" (+{len(files) - 1} more)" if len(files) > 1 else ""
             self.output.name_preview.setText(f"→ {os.path.basename(out)}{more}")
         else:
@@ -259,7 +259,7 @@ class CompressPage(ToolPage):
                                      "Results report whether the target was met.")
             return
         if mode == "custom":
-            self.output.set_estimate(None, total_orig, None, "No reliable estimate for custom settings — the actual "
+            self.output.set_estimate(None, total_orig, None, "No reliable estimate for custom settings - the actual "
                                      "size is measured after processing.")
             return
         if missing:
@@ -290,7 +290,7 @@ class CompressPage(ToolPage):
     def make_tasks(self):
         files = self.files()
         base = self.opts_mode.params()
-        outs = reserve_outputs([(f, ctx().output_path(f, "compress", out_dir=self.out_picker.resolve(f))) for f in files])
+        outs = reserve_outputs([(f, self.out_picker.output_path(f, "compress")) for f in files])
         tasks = []
         for f, out in zip(files, outs):
             params = dict(base, input=f, output=out, **self.common_params(f))

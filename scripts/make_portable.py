@@ -17,7 +17,7 @@ OUT = ROOT / "dist" / "ZeroFigure_Portable.zip"
 
 def main() -> int:
     if not (SRC / "ZeroFigure.exe").exists():
-        print("dist/ZeroFigure not found — build the one-folder version first", file=sys.stderr)
+        print("dist/ZeroFigure not found - build the one-folder version first", file=sys.stderr)
         return 1
     if OUT.exists():
         OUT.unlink()
@@ -33,7 +33,7 @@ def main() -> int:
                 z.write(f, Path("ZeroFigure") / f.relative_to(SRC))
         for name, text in extras.items():
             z.writestr(f"ZeroFigure/{name}", text)
-        for doc in ("LICENSE", "THIRD_PARTY_NOTICES.md", "USER_GUIDE.md"):
+        for doc in ("LICENSE", "THIRD_PARTY_NOTICES.md", "USER_GUIDE.md", "PRIVACY_POLICY.md", "TERMS_OF_USE.md"):
             z.write(ROOT / doc, f"ZeroFigure/{doc if doc != 'LICENSE' else 'LICENSE.txt'}")
     print(f"{OUT} {OUT.stat().st_size / 1048576:.1f} MB")
     return 0

@@ -1,0 +1,57 @@
+name: macOS build
+
+# Builds ZeroFigure.app on GitHub's macOS runners, runs the packaged self-test and the
+# test suite, and attaches the .dmg to the GitHub release when a version tag is pushed.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14        # Apple silicon (arm64)
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt pyinstaller pytest
+          brew install tesseract
+
+      - name: Test suite
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: .venv/bin/python -m pytest -p no:cacheprovider -o addopts="" -q tests/unit tests/security
+
+      - name: Build app and disk image
+        run: |
+          chmod +x scripts/build_macos.sh
+          ./scripts/build_macos.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZeroFigure-macOS-${{ runner.arch }}
+          path: |
+            dist/macos/*.dmg
+            dist/macos/*.dmg.sha256
+            build/selftest_macos.json
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" dist/macos/*.dmg dist/macos/*.dmg.sha256 --clobber

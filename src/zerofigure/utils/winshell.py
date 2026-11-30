@@ -6,6 +6,8 @@ services, and folders/selection through ``SHOpenFolderAndSelectItems`` (ctypes).
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 
 
 def open_path(path: str) -> bool:
@@ -35,6 +37,13 @@ def reveal(path: str) -> bool:
                 shell32.ILFree(pidl)
                 if hr == 0:
                     return True
+        except Exception:
+            pass
+    if sys.platform == "darwin" and os.path.exists(path):
+        try:   # Finder: reveal and select. Argument list, never a shell string.
+            subprocess.Popen(["/usr/bin/open", "-R", path], stdin=subprocess.DEVNULL,  # noqa: S603
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
         except Exception:
             pass
     folder = path if os.path.isdir(path) else os.path.dirname(path)

@@ -109,3 +109,7 @@ class History:
 
     def delete(self, row_id: int) -> None:
         self.db.execute("DELETE FROM operations WHERE id = ?", (row_id,))
+        try:
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except Exception:
+            pass

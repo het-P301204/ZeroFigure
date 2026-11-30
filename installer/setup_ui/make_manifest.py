@@ -13,7 +13,7 @@ def main() -> int:
     from zerofigure import __version__
     app = ROOT / "dist" / "ZeroFigure"
     files = [f for f in app.rglob("*") if f.is_file()]
-    extras = [ROOT / n for n in ("LICENSE", "THIRD_PARTY_NOTICES.md", "USER_GUIDE.md")]
+    extras = [ROOT / n for n in ("LICENSE", "THIRD_PARTY_NOTICES.md", "USER_GUIDE.md", "PRIVACY_POLICY.md", "TERMS_OF_USE.md")]
     size = sum(f.stat().st_size for f in files + extras)
     out = ROOT / "build" / "installer_core"
     out.mkdir(parents=True, exist_ok=True)

@@ -2,7 +2,7 @@
 
 Everything a page receives is drawn on a private "layer" page laid out in the page's *visible*
 orientation and then placed onto the target page as a Form XObject (``show_pdf_page`` with the
-page's /Rotate), in the foreground or — for ``layer: "background"`` — beneath the existing
+page's /Rotate), in the foreground or - for ``layer: "background"`` - beneath the existing
 content.  Identical layers (same page size, no per-page fields) are stored once and re-used, so
 a tiled watermark on 500 pages costs about as much as on one page.
 

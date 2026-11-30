@@ -164,7 +164,10 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(APP_NAME)
-        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        if os.name == "nt":
+            # Windows: custom title bar drawn by the app with a native (snap-aware) frame underneath.
+            # macOS/Linux keep the system frame and traffic-light buttons.
+            self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.setMinimumSize(1080, 680)
         self.setAcceptDrops(True)
         c = ctx()
@@ -366,7 +369,7 @@ class MainWindow(QMainWindow):
             return
         failed = job.count("failed")
         done = job.count("success", "warning", "kept_original")
-        title = f"{job.title} — {'finished' if not failed else 'finished with errors'}"
+        title = f"{job.title} - {'finished' if not failed else 'finished with errors'}"
         msg = f"{done} completed" + (f", {failed} failed" if failed else "")
         self.notify(title, msg, error=bool(failed))
 

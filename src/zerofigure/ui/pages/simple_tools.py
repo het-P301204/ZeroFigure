@@ -27,6 +27,13 @@ class MergePage(ToolPage):
     run_icon = "merge"
     headline_ok = "Documents merged"
 
+    def save_spec(self):
+        from zerofigure.security.paths import safe_filename
+        files = self.files()
+        name = safe_filename(self.name.text().strip() or "merged")
+        name += "" if name.lower().endswith(".pdf") else ".pdf"
+        return "file", ".pdf", os.path.join(os.path.dirname(os.path.abspath(files[0])), name) if files else None
+
     def build_options(self) -> None:
         c = SectionCard("Order & pages", "Drag files to reorder. Optionally pick a page range per file.", icon="list")
         self.ranges_box = QVBoxLayout()
@@ -103,7 +110,7 @@ class MergePage(ToolPage):
         name = safe_filename(self.name.text().strip() or "merged")
         if not name.lower().endswith(".pdf"):
             name += ".pdf"
-        out = str(unique_path(os.path.join(self.out_picker.resolve(files[0]), name)))
+        out = self.out_picker.named_output(files[0], name)
         inputs = []
         allow_sig = False
         for f in files:
@@ -130,6 +137,7 @@ class SplitPage(ToolPage):
     run_label = "Split"
     run_icon = "split"
     headline_ok = "Document split"
+    save_kind = "folder"
     METHODS = [("ranges", "By page ranges", "Each range becomes a file, e.g. 1-3; 4-8; 9-"),
                ("every_n", "Every N pages", "Fixed-size chunks"),
                ("extract", "Extract pages", "Selected pages into one file"),
@@ -309,7 +317,7 @@ class ConvertPage(ToolPage):
         if mode == "images_to_pdf":
             name = safe_filename(self.name.text().strip() or "images")
             name += "" if name.lower().endswith(".pdf") else ".pdf"
-            out = str(unique_path(os.path.join(self.out_picker.resolve(files[0]), name)))
+            out = self.out_picker.named_output(files[0], name)
             params = {"inputs": files, "output": out, "page_size": self.page_size.currentData(),
                       "orientation": self.orient.currentData(), "margin_mm": self.margin.value(),
                       "background": self.bg.currentData(), "fit": self.fit.currentData(),
@@ -326,7 +334,7 @@ class ConvertPage(ToolPage):
                           "dpi": self.dpi.value(), "jpeg_quality": self.quality.value(), "pages": self.pages.text(),
                           "multipage_tiff": self.multi_tiff.isChecked(), "naming": "{name}_page{n}", **common}
             elif mode == "pdf_to_text":
-                out = str(unique_path(os.path.join(folder, safe_filename(base + ".txt"))))
+                out = self.out_picker.output_path(f, "convert", ext=".txt")
                 params = {"input": f, "output": out, "pages": self.t_pages.text(), "layout": self.layout_mode.isChecked(),
                           "page_separators": self.seps.isChecked(), **common}
             elif mode == "extract_images":
@@ -334,10 +342,24 @@ class ConvertPage(ToolPage):
                 params = {"input": f, "out_dir": out_dir, "min_width": self.min_w.value(), "min_height": self.min_w.value(),
                           "dedupe": self.dedupe.isChecked(), "format": "png" if self.as_png.isChecked() else "original", **common}
             else:
-                out = str(unique_path(os.path.join(folder, safe_filename(base + ".pdf"))))
+                out = self.out_picker.output_path(f, "convert")
                 params = {"input": f, "output": out}
             tasks.append(self.task(mode, params, f))
         return tasks
+
+    def save_spec(self):
+        mode = self.current_mode()
+        files = self.files()
+        if mode == "images_to_pdf" and files:
+            from zerofigure.security.paths import safe_filename
+            name = safe_filename(self.name.text().strip() or "images")
+            name += "" if name.lower().endswith(".pdf") else ".pdf"
+            return "file", ".pdf", os.path.join(os.path.dirname(os.path.abspath(files[0])), name)
+        if mode == "pdf_to_text":
+            return "file", ".txt", None
+        if mode == "office_to_pdf":
+            return "file", ".pdf", None
+        return "folder", ".pdf", None
 
 
 # ====================================================================================== OCR
@@ -418,7 +440,7 @@ class OcrPage(ToolPage):
         langs = [k for k, c in self.lang_checks.items() if c.isChecked()]
         ctx().settings.set("ocr_languages", langs)
         files = self.files()
-        outs = reserve_outputs([(f, ctx().output_path(f, "ocr", out_dir=self.out_picker.resolve(f))) for f in files])
+        outs = reserve_outputs([(f, self.out_picker.output_path(f, "ocr")) for f in files])
         tasks = []
         for f, out in zip(files, outs):
             params = {"input": f, "output": out, "languages": langs, "pages": self.pages.text(),
@@ -453,7 +475,7 @@ class RepairPage(ToolPage):
 
     def make_tasks(self):
         files = self.files()
-        outs = reserve_outputs([(f, ctx().output_path(f, "repair", out_dir=self.out_picker.resolve(f))) for f in files])
+        outs = reserve_outputs([(f, self.out_picker.output_path(f, "repair")) for f in files])
         return [self.task("repair", {"input": f, "output": o, **self.common_params(f)}, f) for f, o in zip(files, outs)]
 
 
@@ -485,7 +507,7 @@ class ProtectPage(ToolPage):
 
     def make_tasks(self):
         files = self.files()
-        outs = reserve_outputs([(f, ctx().output_path(f, "protect", out_dir=self.out_picker.resolve(f))) for f in files])
+        outs = reserve_outputs([(f, self.out_picker.output_path(f, "protect")) for f in files])
         prot = self.prot.params()
         comp = self.comp.params() if self.do_compress.isChecked() else None
         return [self.task("protect", {"input": f, "output": o, **prot, "compress": comp, **self.common_params(f)}, f)
@@ -528,7 +550,7 @@ class UnlockPage(ToolPage):
 
     def make_tasks(self):
         files = self.files()
-        outs = reserve_outputs([(f, ctx().output_path(f, "unlock", out_dir=self.out_picker.resolve(f))) for f in files])
+        outs = reserve_outputs([(f, self.out_picker.output_path(f, "unlock")) for f in files])
         return [self.task("unlock", {"input": f, "output": o, "password": ctx().password_for(f) or self.pw.text()}, f)
                 for f, o in zip(files, outs)]
 
@@ -559,7 +581,7 @@ class PdfaPage(ToolPage):
     def make_tasks(self):
         files = self.files()
         lvl = ["2b", "3b", "1b"][self.level.current()]
-        outs = reserve_outputs([(f, ctx().output_path(f, "pdfa", out_dir=self.out_picker.resolve(f))) for f in files])
+        outs = reserve_outputs([(f, self.out_picker.output_path(f, "pdfa")) for f in files])
         return [self.task("pdfa", {"input": f, "output": o, "level": lvl, **self.common_params(f)}, f)
                 for f, o in zip(files, outs)]
 

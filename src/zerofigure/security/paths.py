@@ -48,16 +48,33 @@ def strip_long_prefix(s: str) -> str:
     return s
 
 
+_BIDI = re.compile("[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+_RESERVED_EXTRA = {"COM\u00b9", "COM\u00b2", "COM\u00b3", "LPT\u00b9", "LPT\u00b2", "LPT\u00b3", "COM0", "LPT0"}
+
+
+def is_reserved_name(name: str) -> bool:
+    """Windows device names (CON, COM1, LPT\u00b9 ...), also with trailing spaces or an extension."""
+    stem = (name or "").split(".")[0].strip(" ").upper()
+    if stem in _RESERVED or stem in _RESERVED_EXTRA:
+        return True
+    check = getattr(os.path, "isreserved", None)
+    if check is not None and os.name == "nt":
+        try:
+            return bool(check(name))
+        except Exception:
+            return False
+    return False
+
+
 def safe_filename(name: str, default: str = "document", max_len: int = MAX_NAME_LEN) -> str:
     """Sanitise an arbitrary string so it can be used as a single Windows file name component."""
-    name = (name or "").replace("‮", "")  # strip RTL override tricks
+    name = _BIDI.sub("", name or "")  # direction overrides and zero-width tricks ("invoice\u202efdp.exe")
     name = _INVALID_CHARS.sub("_", name)
     name = name.strip().rstrip(". ")
     name = re.sub(r"\s+", " ", name)
     if not name or name in {".", ".."}:
         name = default
-    stem = name.split(".")[0].upper()
-    if stem in _RESERVED:
+    if is_reserved_name(name):
         name = "_" + name
     if len(name) > max_len:
         root, ext = os.path.splitext(name)
@@ -97,7 +114,7 @@ def validate_input_file(path: str | os.PathLike, *, kind: str = "pdf") -> Path:
     if path is None or str(path).strip() == "" or "\x00" in str(path):
         raise OperationError("No input file was provided.", code="invalid_input")
     p = Path(strip_long_prefix(os.fspath(path)))
-    if p.name.split(".")[0].upper() in _RESERVED:
+    if is_reserved_name(p.name):
         raise OperationError(f"'{p.name}' is not a valid file name.", code="invalid_input")
     lp = long_path(p)
     if not os.path.exists(lp):
@@ -187,6 +204,35 @@ def ensure_disk_space(folder: str | os.PathLike, needed: int, margin: int = 16 *
             f"{human_size(needed + margin)} required).", code="disk_full")
 
 
+TASK_TAG = ""   # set by the worker for the task it is running (see set_task_tag)
+
+
+def task_tag_for(task_id: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "", task_id or "")[:16]
+
+
+def set_task_tag(task_id: str | None) -> None:
+    global TASK_TAG
+    TASK_TAG = task_tag_for(task_id or "")
+
+
+def _move_no_replace(src: str, dst: str) -> None:
+    """Rename that fails with FileExistsError instead of replacing an existing file."""
+    if os.name == "nt":
+        os.rename(src, dst)          # Windows rename never replaces
+        return
+    try:
+        os.link(src, dst)            # POSIX: link() fails if dst exists ...
+    except FileExistsError:
+        raise
+    except OSError:                  # no hard links (exFAT/FAT USB drives): best effort
+        if os.path.exists(dst):
+            raise FileExistsError(dst)
+        os.rename(src, dst)
+        return
+    os.unlink(src)                   # ... then drop the temporary name
+
+
 class AtomicOutput:
     """Write to a hidden temporary sibling, then atomically move into place.
 
@@ -201,7 +247,9 @@ class AtomicOutput:
     def __init__(self, final_path: str | os.PathLike, *, overwrite: bool = False):
         self.final = Path(final_path)
         self.overwrite = overwrite
-        tmp_name = f".~zf-{uuid.uuid4().hex[:10]}{self.final.suffix}.tmp"
+        # the task tag lets the app remove this half-written file if the worker is killed mid-write
+        tag = f"{TASK_TAG}-" if TASK_TAG else ""
+        tmp_name = f".~zf-{tag}{uuid.uuid4().hex[:10]}{self.final.suffix}.tmp"
         self.tmp = self.final.with_name(tmp_name)
         self.committed = False
 
@@ -217,10 +265,22 @@ class AtomicOutput:
         if not os.path.exists(self.tmp_str):
             raise OperationError("The output file was not produced.", code="no_output")
         target = self.final
-        if os.path.exists(long_path(target)) and not self.overwrite:
-            target = unique_path(target)
-            self.final = target
-        os.replace(self.tmp_str, long_path(target))
+        if self.overwrite:
+            os.replace(self.tmp_str, long_path(target))
+        else:
+            # Never overwrite: the move itself fails if the name was taken in the meantime (another job
+            # finishing at the same moment), and we pick the next free name. No check-then-replace race.
+            for _ in range(200):
+                if os.path.exists(long_path(target)):
+                    target = unique_path(target)
+                try:
+                    _move_no_replace(self.tmp_str, long_path(target))
+                    break
+                except FileExistsError:
+                    target = unique_path(target)
+            else:
+                raise OperationError("No free output file name could be found.", code="invalid_output")
+        self.final = target
         self.committed = True
         return target
 

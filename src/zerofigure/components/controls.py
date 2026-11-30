@@ -53,7 +53,7 @@ class Text(QLabel):
         self._apply()
 
     def _wrapped_height(self, width: int) -> int:
-        """Height of the wrapped text at ``width`` — from font metrics, not heightForWidth(), which keeps
+        """Height of the wrapped text at ``width`` - from font metrics, not heightForWidth(), which keeps
         honouring a previously set minimum height and would never let the label shrink again."""
         from PySide6.QtCore import QRect
         m = self.contentsMargins()

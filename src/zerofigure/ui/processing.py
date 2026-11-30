@@ -114,12 +114,12 @@ class ProcessingView(QWidget):
         self.percent.setText(f"{int(frac * 100)}%" if frac is not None else "Measuring…")
         running = [t for t in job.tasks if t.status == "running"]
         if job.paused:
-            self.stage.setText("Paused — running steps finish their current page, then wait")
+            self.stage.setText("Paused - running steps finish their current page, then wait")
         elif running:
             t = running[0]
             name = t.label or (os.path.basename(t.input_path) if t.input_path else "")
             stage = t.stage or "Processing"
-            self.stage.setText(f"{stage} · {name}" if job.total > 1 and name else stage + (f" — {t.detail}" if t.detail else ""))
+            self.stage.setText(f"{stage} · {name}" if job.total > 1 and name else stage + (f" - {t.detail}" if t.detail else ""))
         if job.total > 1:
             self.counts.setText(f"{job.completed} of {job.total} done · {job.total - job.completed} remaining")
         else:
@@ -205,7 +205,7 @@ class ChecksPanel(QWidget):
             parts.append(f"{counts['fail']} failed")
         if counts["skip"]:
             parts.append(f"{counts['skip']} not applicable")
-        self.header.setText("Verification — " + ", ".join(parts))
+        self.header.setText("Verification - " + ", ".join(parts))
         order = {"fail": 0, "warn": 1, "pass": 2, "info": 3, "skip": 4}
         for c in sorted(checks, key=lambda c: order.get(c.get("status"), 5)):
             self.rows_l.addWidget(CheckRow(c.get("name", ""), c.get("status", "info"), c.get("detail", "")))
@@ -464,7 +464,7 @@ class ResultView(QWidget):
                                                                               " (no image data modified)" if d.get("lossy") is False else "")))
         tgt = d.get("target") or {}
         if tgt.get("requested"):
-            rows.append(("Target", f"{human_size(tgt['requested'])} — {'met' if tgt.get('met') else 'not met'}"
+            rows.append(("Target", f"{human_size(tgt['requested'])} - {'met' if tgt.get('met') else 'not met'}"
                          + (f": {tgt['reason']}" if tgt.get("reason") and not tgt.get("met") else "")))
         imgs = d.get("images") or {}
         if isinstance(imgs, dict) and imgs.get("total"):

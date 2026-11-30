@@ -40,6 +40,8 @@ class RenderService(QObject):
         self._bridge.info.connect(self._deliver_info)
         self._cache: OrderedDict[str, QImage] = OrderedDict()
         self._cache_bytes = 0
+        from zerofigure.app.performance import is_lite
+        self.cache_budget = 48 * 1024 * 1024 if is_lite() else CACHE_BUDGET   # Lite mode: smaller image cache
         self._callbacks: dict[str, list[Callable]] = {}
         self._pending: list[tuple[str, str, dict]] = []   # (key, op, params) LIFO
         self._inflight: set[str] = set()
@@ -168,7 +170,7 @@ class RenderService(QObject):
         if img is not None:
             self._cache[key] = img
             self._cache_bytes += img.sizeInBytes()
-            while self._cache_bytes > CACHE_BUDGET and self._cache:
+            while self._cache_bytes > self.cache_budget and self._cache:
                 _, old = self._cache.popitem(last=False)
                 self._cache_bytes -= old.sizeInBytes()
         for cb in self._callbacks.pop(key, []):

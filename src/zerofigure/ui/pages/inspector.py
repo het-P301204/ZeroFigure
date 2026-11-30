@@ -38,7 +38,7 @@ def table(headers: list[str], rows: list[list], max_rows: int = 500, stretch: in
             t.horizontalHeaderItem(c).setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
     for r, row in enumerate(rows[:max_rows]):
         for c, v in enumerate(row):
-            it = QTableWidgetItem("—" if v is None or v == "" else str(v))
+            it = QTableWidgetItem("-" if v is None or v == "" else str(v))
             if isinstance(v, (int, float)):
                 it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             t.setItem(r, c, it)
@@ -165,7 +165,7 @@ class InspectorPage(Page):
         rc.lay.addWidget(Text("Recommendations", "card", "text"))
         recs = d.get("recommendations") or []
         if not recs:
-            rc.lay.addWidget(Text("No specific recommendations — the document looks well optimised.", "body", "text_2", wrap=True))
+            rc.lay.addWidget(Text("No specific recommendations - the document looks well optimised.", "body", "text_2", wrap=True))
         for rtext in recs[:8]:
             rc.lay.addWidget(InlineAlert(rtext, "", "info"))
         rc.lay.addStretch(1)
@@ -175,7 +175,7 @@ class InspectorPage(Page):
         imgs = d.get("images") or []
         tabs.add(f"Images ({len(imgs)})", table(["Page", "Size (px)", "Resolution", "Colour", "Encoding", "Stored"], [
             [i.get("page"), f"{i.get('width')}×{i.get('height')}",
-             f"{int(i.get('dpi_x') or 0)}×{int(i.get('dpi_y') or 0)} dpi" if i.get("dpi_x") else "—",
+             f"{int(i.get('dpi_x') or 0)}×{int(i.get('dpi_y') or 0)} dpi" if i.get("dpi_x") else "-",
              i.get("colorspace"), i.get("filter"), human_size(i.get("bytes") or 0)] for i in imgs], stretch=4))
         fonts = d.get("fonts") or []
         tabs.add(f"Fonts ({len(fonts)})", table(["Name", "Type", "Embedded", "Subset", "Encoding"], [

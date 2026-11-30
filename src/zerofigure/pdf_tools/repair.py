@@ -4,11 +4,11 @@
    and warnings, page-object census (how many pages *should* exist) and a low-resolution render of
    every readable page of the original (detects damaged content streams/images).
 2. Try strategies in order and keep the first complete result (else the best partial one):
-   * ``qpdf``    – pikepdf/QPDF reconstructs the xref and rewrites the structure (streams untouched);
-   * ``mupdf``   – MuPDF repair on open + full rewrite (garbage collection, content cleaning);
+   * ``qpdf`` - pikepdf/QPDF reconstructs the xref and rewrites the structure (streams untouched);
+   * ``mupdf`` - MuPDF repair on open + full rewrite (garbage collection, content cleaning);
                    if MuPDF cannot open the original it works on the QPDF reconstruction
                    (reported as ``qpdf+mupdf``);
-   * ``salvage`` – rebuild the page list from every page object QPDF can still find (including
+   * ``salvage`` - rebuild the page list from every page object QPDF can still find (including
                    pages orphaned by a broken page tree), keep the pages that render, and rasterise
                    pages whose objects cannot be copied as a last resort.
 3. Every candidate is re-opened and every page rendered at low resolution; the report is honest:
@@ -50,7 +50,7 @@ def _validate_damaged_input(path: Any) -> Path:
     if not os.path.isfile(lp):
         raise OperationError(f"'{p.name}' is not a regular file.", code="invalid_input")
     if os.path.getsize(lp) == 0:
-        raise OperationError(f"'{p.name}' is empty (0 bytes) — there is nothing to recover.", code="empty_file")
+        raise OperationError(f"'{p.name}' is empty (0 bytes) - there is nothing to recover.", code="empty_file")
     return p
 
 
@@ -434,7 +434,7 @@ def task_repair(params: dict, ctx: TaskContext) -> dict:
                              code="needs_password")
     if diag["lost_encryption"]:
         result.status = FAILED
-        result.message = (f"'{src.name}' is encrypted, but its encryption dictionary is damaged — the encrypted "
+        result.message = (f"'{src.name}' is encrypted, but its encryption dictionary is damaged - the encrypted "
                           "content cannot be decrypted, so nothing usable can be recovered.")
         result.details = details
         result.add_check("Recovery", FAIL, "Encryption dictionary lost")
@@ -485,7 +485,7 @@ def task_repair(params: dict, ctx: TaskContext) -> dict:
         result.status = FAILED
         reasons = "; ".join(f"{METHOD_LABEL.get(a['method'], a['method'])}: {a['error'] or 'no usable pages'}"
                             for a in details["attempts"])
-        result.message = (f"'{src.name}' could not be repaired — none of the recovery strategies produced a "
+        result.message = (f"'{src.name}' could not be repaired - none of the recovery strategies produced a "
                           "usable document.")
         result.warnings.append(reasons[:700])
         result.details = details

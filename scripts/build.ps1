@@ -43,7 +43,8 @@ if (-not $SkipInstaller) {
   $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
             "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
   if (-not $iscc) { throw 'Inno Setup 6 (ISCC.exe) not found' }
-  & $iscc /Qp installer\ZeroFigure.iss; Check 'Inno Setup'
+  $ver = & $py -c "import sys; sys.path.insert(0,'src'); import zerofigure; print(zerofigure.__version__)"
+  & $iscc /Qp "/DAppVersion=$ver" installer\ZeroFigure.iss; Check 'Inno Setup'
   Step 'Animated setup front-end -> dist\installer'
   & $py installer\setup_ui\make_manifest.py; Check 'setup manifest'
   & $py -m PyInstaller installer\ZeroFigureSetup.spec --noconfirm --clean --workpath build\pyi-setup --distpath dist\installer; Check 'setup front-end'

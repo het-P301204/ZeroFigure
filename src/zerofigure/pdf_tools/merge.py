@@ -6,7 +6,7 @@
 * Links (internal GoTo links are re-targeted, external links kept), annotations and form fields
   are copied with PyMuPDF ``insert_pdf``.
 * Optional "compress as well" (``zerofigure.compression.engine.compress_file``) and
-  "protect as well" (``zerofigure.encryption.protect.apply_protection``) — compress first, then encrypt.
+  "protect as well" (``zerofigure.encryption.protect.apply_protection``) - compress first, then encrypt.
 """
 from __future__ import annotations
 

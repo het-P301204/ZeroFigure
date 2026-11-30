@@ -2,6 +2,8 @@
 window controls (Windows-sized hit targets, red close hover, Snap Layouts on maximise)."""
 from __future__ import annotations
 
+import os
+
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
@@ -198,6 +200,9 @@ class TitleBar(QWidget):
         self.close_btn = WindowButton("close", "Close", self, close=True)
         for b in (self.min_btn, self.max_btn, self.close_btn):
             lay.addWidget(b)
+            b.setVisible(os.name == "nt")   # macOS/Linux use the system window buttons
+        if os.name != "nt":
+            lay.addSpacing(8)
         self.min_btn.clicked.connect(window.showMinimized)
         self.max_btn.clicked.connect(self.toggle_max)
         self.close_btn.clicked.connect(window.close)
@@ -207,7 +212,7 @@ class TitleBar(QWidget):
     def _sync_theme_icon(self) -> None:
         mode = theme().mode
         self.theme_btn.set_icon({"dark": "moon", "light": "sun"}.get(mode, "monitor"))
-        self.theme_btn.setToolTip(f"Theme: {mode.capitalize()} — click to change")
+        self.theme_btn.setToolTip(f"Theme: {mode.capitalize()} - click to change")
         self.update()
 
     def toggle_max(self) -> None:
@@ -228,7 +233,8 @@ class TitleBar(QWidget):
         return False
 
     def mouseDoubleClickEvent(self, e):
-        self.toggle_max()
+        if os.name == "nt":
+            self.toggle_max()
 
     def paintEvent(self, _):
         p = painter(self)

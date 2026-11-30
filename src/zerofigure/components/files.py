@@ -1,6 +1,8 @@
 """Drag-and-drop zone, page thumbnails, file cards and (re)orderable file lists."""
 from __future__ import annotations
 
+from zerofigure.app.performance import render_dpr
+
 import math
 import os
 from pathlib import Path
@@ -296,7 +298,7 @@ class DropZone(Interactive):
             p.setPen(qcolor(pal.text_3))
             p.setFont(theme().font(Font.CAPTION))
             sh = QRectF(r.left(), r.bottom() - 34, r.width(), 20)
-            p.drawText(sh, Qt.AlignmentFlag.AlignCenter, "Processed locally — files never leave this computer")
+            p.drawText(sh, Qt.AlignmentFlag.AlignCenter, "Processed locally - files never leave this computer")
 
     def _paint_compact(self, p: QPainter, r: QRectF, d: float, er: float) -> None:
         pal = theme().p
@@ -345,7 +347,7 @@ class Thumb(QWidget):
             return
         try:
             from zerofigure.app.context import ctx
-            dpr = self.devicePixelRatioF() or 1.0
+            dpr = render_dpr(self)
             w = int(self.width() * dpr * 1.0)
             w = max(64, int(math.ceil(w / 32.0) * 32))
             cached = ctx().renderer.cached(path, page, w)
@@ -357,16 +359,26 @@ class Thumb(QWidget):
             self._failed = True
             self.update()
 
+    # Thumbnails are decoded in the UI process, so only the small, mature decoders are used here, the
+    # decoder is chosen from the extension (never sniffed from content, which could route a crafted file
+    # to a complex plugin such as TIFF) and the size is capped. Other formats show a generic preview.
+    _THUMB_FORMATS = {".png": b"png", ".jpg": b"jpeg", ".jpeg": b"jpeg", ".bmp": b"bmp", ".gif": b"gif"}
+
     def _load_image(self, path: str) -> None:
         img = QImage()
         try:
+            import os
             from PySide6.QtGui import QImageReader
-            reader = QImageReader(path)
-            reader.setAutoTransform(True)
-            sz = reader.size()
-            if sz.isValid():
-                reader.setScaledSize(sz.scaled(self.width() * 2, self.height() * 2, Qt.AspectRatioMode.KeepAspectRatio))
-            img = reader.read()
+            fmt = self._THUMB_FORMATS.get(os.path.splitext(path)[1].lower())
+            if fmt is not None and os.path.getsize(path) <= 80 * 1024 * 1024:
+                reader = QImageReader(path, fmt)
+                reader.setDecideFormatFromContent(False)
+                reader.setAutoTransform(True)
+                sz = reader.size()
+                if sz.isValid() and sz.width() * sz.height() <= 120_000_000:
+                    reader.setScaledSize(sz.scaled(self.width() * 2, self.height() * 2,
+                                                   Qt.AspectRatioMode.KeepAspectRatio))
+                    img = reader.read()
         except Exception:
             pass
         if not img.isNull():

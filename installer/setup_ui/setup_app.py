@@ -1,4 +1,4 @@
-"""ZeroFigure Setup — animated installer front-end.
+"""ZeroFigure Setup - animated installer front-end.
 
 The visible installer is a small PySide6 app built on the ZeroFigure design system (tokens, components,
 motion engine). The proven Inno Setup package does the actual work: it is embedded as a payload and run
@@ -43,12 +43,12 @@ UNINSTALL_KEY = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_GUID
 SHADOW = 22
 W, H = 860 + 2 * SHADOW, 560 + 2 * SHADOW
 TIPS = [
-    "Everything runs on this PC — your PDFs are never uploaded.",
+    "Everything runs on this PC - your PDFs are never uploaded.",
     "Press Ctrl + K in ZeroFigure to jump to any tool by name.",
     "Strict lossless mode keeps every image pixel-identical.",
     "Drop a whole folder on Batch Compression to shrink it in one go.",
     "Every result is verified against the original before it's saved.",
-    "Redaction removes the content itself — not just a black box on top.",
+    "Redaction removes the content itself - not just a black box on top.",
 ]
 
 
@@ -75,7 +75,7 @@ def default_dir() -> str:
 
 
 def existing_install() -> dict | None:
-    if os.name != "nt":
+    if os.name != "nt" or os.environ.get("ZF_SETUP_QA") == "1":
         return None
     import winreg
     try:
@@ -382,9 +382,18 @@ class WelcomePage(QWidget):
         self.foot = Text("", "caption", "text_3")
         self.foot.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self.foot)
-        self.licence = Text("By installing you accept the GNU AGPL-3.0 licence. ZeroFigure is free software.",
-                            "caption", "text_3")
-        self.licence.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        from zerofigure.components.madeby import MadeBy
+        self.licence = QWidget()
+        ll = QHBoxLayout(self.licence)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.setSpacing(0)
+        ll.addStretch(1)
+        made = MadeBy("caption", "text_2")
+        made.layout().takeAt(made.layout().count() - 1)     # no trailing stretch inside a centred row
+        ll.addWidget(made)
+        ll.addWidget(Text("   ·   By installing you accept the Terms of Use and the AGPL-3.0 licence. "
+                          "Nothing is uploaded, ever.", "caption", "text_3"))
+        ll.addStretch(1)
         lay.addWidget(self.licence)
         self.custom.clicked.connect(lambda: win.go("options"))
         self.install.clicked.connect(win.start_install)
@@ -403,7 +412,7 @@ class OptionsPage(QWidget):
         lay.setContentsMargins(70, 18, 70, 30)
         lay.setSpacing(14)
         lay.addWidget(Text("Customize installation", "title", "text"))
-        lay.addWidget(Text("ZeroFigure installs for your account only — no administrator rights needed.",
+        lay.addWidget(Text("ZeroFigure installs for your account only - no administrator rights needed.",
                            "body", "text_2"))
         lay.addSpacing(6)
         lay.addWidget(Text("Install location", "small", "text_2"))
@@ -548,7 +557,7 @@ class DonePage(QWidget):
         self.title.setFont(theme().font(30, Font.SEMIBOLD, display=True))
         self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self.title)
-        self.msg = Text("ZeroFigure is installed and ready to use — completely offline.", "body", "text_2")
+        self.msg = Text("ZeroFigure is installed and ready to use - completely offline.", "body", "text_2")
         self.msg.setFont(theme().font(14.5))
         self.msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self.msg)
@@ -652,7 +661,6 @@ class SetupWindow(QWidget):
         self.mark = _MiniMark(self)
         bar.addWidget(self.mark)
         bar.addWidget(Text("ZeroFigure Setup", "small", "text_2"))
-        bar.addWidget(Text(f"  v{__version__}", "caption", "text_3"))
         bar.addStretch(1)
         mn = IconButton("minimize", "Minimise", self, size=32, icon_size=15)
         mn.clicked.connect(self.showMinimized)
@@ -673,9 +681,9 @@ class SetupWindow(QWidget):
         w = self.pages["welcome"]
         if self.prev:
             same = self.prev.get("version") == __version__
-            w.install.setText("Reinstall ZeroFigure" if same else f"Update to {__version__}")
+            w.install.setText("Reinstall ZeroFigure" if same else "Update ZeroFigure")
             w.install.setFixedWidth(int(w.install.sizeHint().width()) + 26)
-            w.foot.setText(f"Installed in {self.prev['dir']}" + (f" · version {self.prev['version']}" if self.prev.get("version") else ""))
+            w.foot.setText(f"Already installed in {self.prev['dir']}")
         else:
             w.foot.setText(f"Installs for you only · no admin rights · {human(manifest().get('size', 0))}")
         self.backdrop.set_animated(True)
@@ -874,6 +882,11 @@ def main(argv: list[str] | None = None) -> int:
     if "--auto" in argv:
         return auto_install(argv[argv.index("--auto") + 1])
     if "--qa-page" in argv:
+        # screenshots for documentation: first-install state and a neutral profile path, so no real
+        # user name or folder appears in published images
+        os.environ["ZF_SETUP_QA"] = "1"
+        os.environ["LOCALAPPDATA"] = r"C:\Users\you\AppData\Local"
+        os.environ["USERPROFILE"] = r"C:\Users\you"
         delay = int(argv[argv.index("--qa-delay") + 1]) if "--qa-delay" in argv else None
         return qa_capture(argv[argv.index("--qa-page") + 1], argv[argv.index("--qa-shot") + 1], delay)
     app = _setup_qt()

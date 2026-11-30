@@ -1,6 +1,7 @@
 """Filesystem locations used by ZeroFigure.
 
-Data is stored per-user under %LOCALAPPDATA%\\ZeroFigure.  When a ``portable.flag``
+Data is stored per-user under %LOCALAPPDATA%\\ZeroFigure on Windows and
+~/Library/Application Support/ZeroFigure on macOS.  When a ``portable.flag``
 file sits next to the executable (portable distribution) all data is kept in a
 ``data`` folder beside the executable instead, so nothing is written elsewhere.
 """
@@ -45,6 +46,10 @@ def data_dir() -> Path:
         base = Path(override)
     elif is_portable():
         base = install_dir() / "data"
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support" / APP_NAME
+    elif os.name != "nt":
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / APP_NAME
     else:
         root = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         base = Path(root) / APP_NAME
@@ -77,6 +82,6 @@ def user_tessdata_dir() -> Path:
 def bundled_tesseract_dir() -> Path | None:
     """Tesseract shipped with the application, if present."""
     cand = resource_root() / "tesseract"
-    if (cand / "tesseract.exe").exists():
+    if (cand / "tesseract.exe").exists() or (cand / "tesseract").is_file():
         return cand
     return None

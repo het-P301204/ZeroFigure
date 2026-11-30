@@ -276,7 +276,7 @@ def copy_metadata(src: Any, dst: Any, *, producer: str = "ZeroFigure") -> None:
 
 # ---------------------------------------------------------------------------- saving / validation
 def needs_resource_pruning(doc: Any) -> bool:
-    """True if pages share (or inherit) resource dictionaries — then a page subset would drag
+    """True if pages share (or inherit) resource dictionaries - then a page subset would drag
     every shared image/font along, so unreferenced resources must be removed per page."""
     seen: set[int] = set()
     try:

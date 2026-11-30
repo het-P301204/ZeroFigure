@@ -297,7 +297,7 @@ def estimate_jpeg_quality(im: Image.Image) -> int | None:
     table = list(q[0])
     if len(table) != 64:
         return None
-    # Tables may be stored in zigzag order — the ratio of sums is order independent.
+    # Tables may be stored in zigzag order - the ratio of sums is order independent.
     scale = 100.0 * sum(table) / sum(std)
     if scale <= 0:
         return 100
@@ -555,7 +555,8 @@ def process_image(pdf: pikepdf.Pdf, obj: pikepdf.Stream, eff_dpi: float | None, 
         im = (im.convert("RGB") if im.mode == "CMYK" else im).convert("L")
     out_comps = {"L": 1, "RGB": 3, "CMYK": 4}[im.mode]
 
-    key = hashlib.sha1(im.tobytes()).digest() + repr((im.size, im.mode, target, settings.jpeg_quality,
+    # Collision-resistant: a crafted file must not be able to make two different images share a cache slot.
+    key = hashlib.blake2b(im.tobytes(), digest_size=32).digest() + repr((im.size, im.mode, target, settings.jpeg_quality,
                                                       settings.chroma_subsampling)).encode()
     cached = cache.get(key)
     if cached is not None:

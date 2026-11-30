@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -75,6 +76,10 @@ def find_tesseract_exe() -> Path | None:
     b = _bundled_dir()
     if b is not None:
         candidates.append(b / "tesseract.exe")
+        candidates.append(b / "tesseract")
+    if sys.platform == "darwin":   # Homebrew (Apple silicon, Intel) and MacPorts
+        candidates += [Path("/opt/homebrew/bin/tesseract"), Path("/usr/local/bin/tesseract"),
+                       Path("/opt/local/bin/tesseract")]
     for env in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"):
         root = os.environ.get(env)
         if root:
@@ -83,13 +88,9 @@ def find_tesseract_exe() -> Path | None:
     local = os.environ.get("LOCALAPPDATA")
     if local:
         candidates.append(Path(local) / "Programs" / "Tesseract-OCR" / "tesseract.exe")
-    for c in candidates:
-        try:
-            if c.is_file():
-                return c
-        except OSError:
-            continue
-    found = shutil.which("tesseract")
+    # only trusted install folders: a 'tesseract.bat' planted next to a document must never run
+    from zerofigure.security.executables import first_trusted, trusted_which
+    found = first_trusted(candidates) or trusted_which("tesseract")
     return Path(found) if found else None
 
 
@@ -98,7 +99,8 @@ def _system_tessdata(exe: Path) -> Path | None:
     if cand.is_dir():
         return cand
     # Some distributions (e.g. MSYS2/Linux-style layouts) keep tessdata under share/
-    for alt in (exe.parent.parent / "share" / "tessdata", exe.parent.parent / "share" / "tesseract-ocr" / "5" / "tessdata"):
+    for alt in (exe.parent.parent / "share" / "tessdata", exe.parent.parent / "share" / "tesseract-ocr" / "5" / "tessdata",
+                exe.parent.parent / "share" / "tesseract-ocr" / "4.00" / "tessdata"):
         if alt.is_dir():
             return alt
     return None
@@ -121,6 +123,13 @@ def find_tesseract() -> Tesseract | None:
 def require_tesseract() -> Tesseract:
     t = find_tesseract()
     if t is None:
+        if sys.platform == "darwin":
+            raise OperationError("The Tesseract OCR engine was not found. Install it once with Homebrew "
+                                 "('brew install tesseract'); ZeroFigure finds it automatically.", code="no_tesseract")
+        if sys.platform.startswith("linux"):
+            raise OperationError("The Tesseract OCR engine was not found. Install it once with your package "
+                                 "manager, e.g. 'sudo apt install tesseract-ocr' on Kali, Debian or Ubuntu.",
+                                 code="no_tesseract")
         raise OperationError("The Tesseract OCR engine was not found. Reinstall ZeroFigure or install "
                              "Tesseract 5 to 'C:\\Program Files\\Tesseract-OCR'.", code="no_tesseract")
     return t

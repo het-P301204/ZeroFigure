@@ -29,7 +29,7 @@ What cannot be guaranteed (reported as warnings, never silently):
 * Content-stream checks can only find strings stored in literal/hex form; glyph-ID encoded
   (CID) text is verified via text extraction only.
 
-Coordinates: ``rect`` values exchanged with the UI are in *page display space* — PyMuPDF
+Coordinates: ``rect`` values exchanged with the UI are in *page display space* - PyMuPDF
 points, origin top-left, with the page rotation applied (what you get by dividing rendered
 pixmap coordinates by the zoom). For unrotated pages this equals PyMuPDF page coordinates.
 Page numbers in ``matches``, ``areas``, ``scanned_pages`` and ``pages`` are 0-based.
@@ -690,7 +690,7 @@ def task_redact_scan(params: dict, ctx: TaskContext) -> dict:
     if scanned:
         result.warnings.append(
             f"{len(scanned)} page(s) have no extractable text (probably scanned). Search cannot find text "
-            "inside images — redact those pages by area, or run OCR first.")
+            "inside images - redact those pages by area, or run OCR first.")
     if image_pages:
         result.warnings.append(f"{len(image_pages)} page(s) contain large images; text inside images "
                                "cannot be found by search.")
@@ -783,7 +783,7 @@ def _stream_bytes(obj) -> bytes | None:
         return None
 
 
-def _collect_page_streams(pdf, page_index: int, pikepdf) -> tuple[list[tuple[str, bytes]], int]:
+def _collect_page_streams(pdf, page_index: int, pikepdf, keys_out: set | None = None) -> tuple[list[tuple[str, bytes]], int]:
     """Decoded content streams of a page incl. form XObjects, patterns and annotation APs."""
     out: list[tuple[str, bytes]] = []
     undecodable = 0
@@ -850,6 +850,11 @@ def _collect_page_streams(pdf, page_index: int, pikepdf) -> tuple[list[tuple[str
                 for st in streams:
                     add_stream("annotation appearance", st)
                     walk_resources(st.get("/Resources"), 1)
+    if keys_out is not None:
+        keys_out.update(k for k in seen if isinstance(k, tuple))
+        if isinstance(annots, pikepdf.Array):
+            keys_out.update(a.objgen for a in annots if isinstance(a, pikepdf.Dictionary) and a.is_indirect)
+        keys_out.add(page.obj.objgen)
     return out, undecodable
 
 
@@ -986,7 +991,224 @@ class _Scrubber:
 
 
 _SCRUB_KEYS = frozenset(("Title", "Contents", "T", "TU", "TM", "V", "DV", "Subj", "Author", "Subject",
-                         "Keywords", "Creator", "Producer", "RC", "Desc", "Name", "URI"))
+                         "Keywords", "Creator", "Producer", "RC", "Desc", "Name", "URI",
+                         # accessibility text, scripts and file names also carry document text
+                         "Alt", "ActualText", "E", "JS", "F", "UF", "CA", "RC", "AC"))
+
+
+def _decoded_texts(data: bytes) -> list[str]:
+    texts = [data.decode("utf-8", "ignore"), data.decode("latin-1")]
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        texts.append(data.decode("utf-16", "ignore"))
+    return texts
+
+
+def _bytes_hit(data: bytes, scrub: "_Scrubber", pymupdf) -> bool | None:
+    """Does a file/stream contain redacted data? ``None`` when it cannot be read reliably
+    (binary or compressed formats whose text is not stored as plain characters)."""
+    if not data:
+        return False
+    if any(scrub(t)[1] for t in _decoded_texts(data[:32 * 1024 * 1024])):
+        return True
+    if data[:4] == b"%PDF":
+        try:
+            with pymupdf.open(stream=data, filetype="pdf") as d:
+                return scrub("\n".join(p.get_text() for p in d))[1]
+        except Exception:
+            return None
+    if data[:2] == b"PK":   # docx/xlsx/pptx/odt and other zip containers
+        import io
+        import zipfile
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                budget = 64 * 1024 * 1024
+                for info in z.infolist():
+                    if info.file_size > budget:
+                        return None
+                    budget -= info.file_size
+                    raw = z.read(info)
+                    plain = re.sub(rb"<[^>]{0,400}>", b"", raw)   # XML runs: tags removed
+                    if any(scrub(t)[1] for t in _decoded_texts(raw) + _decoded_texts(plain)):
+                        return True
+        except Exception:
+            return None
+        return None          # words may be split across XML runs: absence cannot be proven
+    if b"\x00" in data[:4096]:
+        return None          # binary
+    return False
+
+
+_ESC = {"n": b"\n", "r": b"\r", "t": b"\t", "b": b"\b", "f": b"\f", "(": b"(", ")": b")", "\\": b"\\"}
+
+
+def _pdf_literal_bytes(raw: str) -> bytes:
+    out = bytearray()
+    i = 0
+    while i < len(raw):
+        c = raw[i]
+        if c == "\\" and i + 1 < len(raw):
+            nxt = raw[i + 1]
+            if nxt in _ESC:
+                out += _ESC[nxt]
+                i += 2
+                continue
+            m = re.match(r"[0-7]{1,3}", raw[i + 1:i + 4])
+            if m:
+                out.append(int(m.group(0), 8) & 0xFF)
+                i += 1 + len(m.group(0))
+                continue
+            if nxt in "\r\n":   # line continuation
+                i += 2
+                continue
+            i += 1
+            continue
+        out += c.encode("latin-1", "replace")
+        i += 1
+    return bytes(out)
+
+
+def _pdf_bytes_text(b: bytes) -> str:
+    if b[:2] == b"\xfe\xff":
+        return b[2:].decode("utf-16-be", "ignore")
+    if b[:3] == b"\xef\xbb\xbf":
+        return b[3:].decode("utf-8", "ignore")
+    return b.decode("latin-1")
+
+
+def _hex_text(s: str) -> str:
+    return "<FEFF" + s.encode("utf-16-be").hex().upper() + ">"
+
+
+def rewrite_object_strings(src: str, scrub: "_Scrubber") -> tuple[str, bool]:
+    """Scrub every literal and hex string in a PDF object's source text, at any nesting depth
+    (inline action dictionaries, name-tree arrays, structure elements ...)."""
+    out: list[str] = []
+    i, n, changed = 0, len(src), False
+    while i < n:
+        c = src[i]
+        if c == "(":
+            j, depth, buf = i + 1, 1, []
+            while j < n:
+                ch = src[j]
+                if ch == "\\" and j + 1 < n:
+                    buf.append(src[j:j + 2])
+                    j += 2
+                    continue
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                buf.append(ch)
+                j += 1
+            text = _pdf_bytes_text(_pdf_literal_bytes("".join(buf)))
+            new, hit = scrub(text)
+            out.append(_hex_text(new) if hit else src[i:j + 1])
+            changed |= hit
+            i = j + 1
+        elif c == "<" and i + 1 < n and src[i + 1] == "<":
+            out.append("<<")
+            i += 2
+        elif c == "<":
+            j = src.find(">", i)
+            if j < 0:
+                out.append(src[i:])
+                break
+            hx = re.sub(r"\s", "", src[i + 1:j])
+            try:
+                text = _pdf_bytes_text(bytes.fromhex(hx + ("0" if len(hx) % 2 else "")))
+                new, hit = scrub(text)
+            except ValueError:
+                new, hit = "", False
+            out.append(_hex_text(new) if hit else src[i:j + 1])
+            changed |= hit
+            i = j + 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out), changed
+
+
+_REF_RX = re.compile(r"/(JS|Metadata)\s+(\d+)\s+(\d+)\s+R")
+
+
+def _scrub_hidden(doc, scrub: "_Scrubber", remove_metadata: bool, pymupdf,
+                  pages: list[int] | None = None) -> tuple[dict, int]:
+    """Attachments, every string object, per-object XMP and script streams that contain redacted data.
+    Pages the user did not select (and their annotations) are left untouched.
+
+    Returns (stats, number of attachments that could not be checked)."""
+    stats = {"attachments": 0, "metadata_streams": 0, "scripts": 0, "strings": 0}
+    unverifiable = 0
+    keep: set[int] = set()
+    if pages is not None:
+        sel = set(pages)
+        for pno in range(doc.page_count):
+            if pno in sel:
+                continue
+            pg = doc[pno]
+            keep.add(pg.xref)
+            keep.update(a.xref for a in (pg.annots() or []))
+            keep.update(w.xref for w in (pg.widgets() or []))
+    if scrub.matchers or scrub.literal:
+        for xref in range(1, doc.xref_length()):
+            if xref in keep:
+                continue
+            try:
+                if doc.xref_is_stream(xref):
+                    continue
+                src = doc.xref_object(xref, compressed=False)
+                new, hit = rewrite_object_strings(src, scrub)
+                if hit:
+                    doc.update_object(xref, new)
+                    stats["strings"] += 1
+            except Exception:
+                continue
+    # named attachments
+    try:
+        names = list(doc.embfile_names())
+    except Exception:
+        names = []
+    for name in names:
+        try:
+            info = doc.embfile_info(name) or {}
+            label = " ".join(str(info.get(k) or "") for k in ("filename", "ufilename", "desc"))
+            hit = scrub(name)[1] or scrub(label)[1] or _bytes_hit(doc.embfile_get(name), scrub, pymupdf)
+        except Exception:
+            hit = None
+        if hit:
+            doc.embfile_del(name)
+            stats["attachments"] += 1
+        elif hit is None:
+            unverifiable += 1
+    for xref in range(1, doc.xref_length()):
+        try:
+            src = doc.xref_object(xref, compressed=False)
+        except Exception:
+            continue
+        try:
+            # every /Metadata (pages, images, fonts ...) and /JS reference, also inside inline dictionaries
+            for m in _REF_RX.finditer(src):
+                kind, target = m.group(1), int(m.group(2))
+                data = doc.xref_stream(target) or b""
+                if kind == "Metadata" and (remove_metadata or _bytes_hit(data, scrub, pymupdf)):
+                    if doc.xref_get_key(xref, "Metadata") == ("xref", f"{target} {m.group(3)} R"):
+                        doc.xref_set_key(xref, "Metadata", "null")
+                    else:
+                        doc.update_stream(target, b"")
+                    stats["metadata_streams"] += 1
+                elif kind == "JS" and _bytes_hit(data, scrub, pymupdf):
+                    doc.update_stream(target, b"")
+                    stats["scripts"] += 1
+            if doc.xref_is_stream(xref) and doc.xref_get_key(xref, "Type")[1] == "/EmbeddedFile":
+                hit = _bytes_hit(doc.xref_stream(xref) or b"", scrub, pymupdf)
+                if hit:   # attachment of a FileAttachment annotation
+                    doc.update_stream(xref, b"")
+                    stats["attachments"] += 1
+        except Exception:
+            continue
+    return {k: v for k, v in stats.items() if v}, unverifiable
 
 
 def task_redact(params: dict, ctx: TaskContext) -> dict:
@@ -1109,6 +1331,12 @@ def task_redact(params: dict, ctx: TaskContext) -> dict:
             # ---- 4. scrub auxiliary strings ---------------------------------------------
             ctx.stage("Removing redacted data from annotations, forms and metadata", 0.55)
             scrub_stats = _scrub_document(doc, pages, scrub, pymupdf, ctx) if (matchers or found_texts) else {}
+            unverifiable_files = 0
+            if matchers or found_texts:
+                hidden_stats, unverifiable_files = _scrub_hidden(doc, scrub, remove_metadata, pymupdf, pages)
+                scrub_stats.update(hidden_stats)
+            elif remove_metadata:
+                _scrub_hidden(doc, _Scrubber([], set()), True, pymupdf)
             if not targets and not scrub_stats:
                 raise OperationError("Nothing matched the search terms or patterns, so nothing was redacted.",
                                      code="nothing_to_redact")
@@ -1166,6 +1394,10 @@ def task_redact(params: dict, ctx: TaskContext) -> dict:
     result.outputs.append(OutputFile(str(final), size, "Redacted PDF", n))
     result.output_size = size
     warnings: list[str] = list(vwarn)
+    if unverifiable_files:
+        warnings.append(f"{unverifiable_files} attached file(s) are binary or compressed, so they could not be "
+                        "checked for the redacted text. Remove attachments with Metadata Cleaner (Embedded files) "
+                        "if they may contain it.")
     if scanned_sel:
         warnings.append(f"Page(s) {_plist(scanned_sel)} have no extractable text (probably scanned). "
                         "Search-based redaction cannot find text inside images; redact those pages by area "
@@ -1518,13 +1750,28 @@ def _verify(path: str, password: str | None, targets: dict[int, list], pages: li
                     if any(_contains_needle(data, t, b) for t, b in needles):
                         found_pages.add(pno)
                         break
-            if all_pages:
-                ctx.progress(0.92, None, "Scanning document objects")
+            # Whole-document scan, always: attachments, scripts, structure/alt text, XMP and any other
+            # object. Only content that belongs to pages the user chose not to redact is left out.
+            ctx.progress(0.92, None, "Scanning document objects")
+            not_selected: set = set()
+            for pno in range(len(pdf.pages)):
+                if pno not in set(pages) and pno not in targets:
+                    try:
+                        _collect_page_streams(pdf, pno, pikepdf, keys_out=not_selected)
+                    except Exception:
+                        pass
+            if True:
                 budget = 64 * 1024 * 1024
                 for obj in pdf.objects:
                     try:
+                        if obj.is_indirect and obj.objgen in not_selected:
+                            continue
                         if isinstance(obj, pikepdf.Stream):
                             if obj.get("/Subtype") == pikepdf.Name.Image:
+                                continue
+                            # font programs and colour profiles hold glyph/profile data, not document text
+                            if "/Length1" in obj or "/N" in obj or obj.get("/Subtype") in (
+                                    pikepdf.Name("/Type1C"), pikepdf.Name("/CIDFontType0C"), pikepdf.Name("/OpenType")):
                                 continue
                             length = int(obj.get("/Length", 0) or 0)
                             if length > budget:
@@ -1554,11 +1801,10 @@ def _verify(path: str, password: str | None, targets: dict[int, list], pages: li
                                                              "and were not verified."))
             warnings.append(f"{undecodable} content stream(s) use filters that could not be decoded, so their "
                             "content could not be verified.")
-        if doc_level_hits:
-            checks.append(Check("Other document objects", WARN,
-                                "Redacted text also found in: " + ", ".join(sorted(doc_level_hits))[:200]))
-            warnings.append("Some redacted text still appears elsewhere in the file ("
-                            + ", ".join(sorted(doc_level_hits))[:120] + "), e.g. in attachments or scripts.")
+        checks.append(Check("Hidden copies removed (attachments, scripts, alt text, metadata)",
+                            FAIL if doc_level_hits else PASS,
+                            ("Redacted text still found in: " + ", ".join(sorted(doc_level_hits))[:200])
+                            if doc_level_hits else "No other object in the file contains the redacted text."))
     else:
         checks.append(Check("Content streams free of redacted strings", SKIP,
                             "Area-only redaction (no search strings to look for)."))

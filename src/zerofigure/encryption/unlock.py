@@ -5,7 +5,7 @@ There is deliberately no password recovery, guessing or brute-force of any kind:
 password fails immediately with ``OperationError(code="bad_password")``.
 
 For documents that open without a password but carry permission restrictions (owner-only
-protection), the owner password is required — ZeroFigure does not strip restrictions from
+protection), the owner password is required - ZeroFigure does not strip restrictions from
 documents whose owner password the user does not know.
 """
 from __future__ import annotations
@@ -50,7 +50,7 @@ def _verify_password(path, password: str):
     if probe is not None:
         if not probe.is_encrypted:
             probe.close()
-            raise OperationError(f"'{name}' is not password protected — there is nothing to unlock.",
+            raise OperationError(f"'{name}' is not password protected - there is nothing to unlock.",
                                  code="not_encrypted")
         probe.close()
         if not password:

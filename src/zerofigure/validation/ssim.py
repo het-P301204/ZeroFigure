@@ -2,7 +2,7 @@
 
 Uses a uniform ``win_size`` x ``win_size`` window (the scikit-image default of 7) computed
 with integral images, sample-covariance normalisation and the usual constants
-``K1 = 0.01``, ``K2 = 0.03``.  SSIM is a *perceptual* similarity score — it is used to
+``K1 = 0.01``, ``K2 = 0.03``.  SSIM is a *perceptual* similarity score - it is used to
 detect visible damage in lossy output, never as proof that output is lossless.
 """
 from __future__ import annotations

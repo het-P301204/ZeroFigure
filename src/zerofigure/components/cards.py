@@ -84,7 +84,7 @@ class StatCard(Card):
         head.addWidget(self.title)
         head.addStretch(1)
         self.lay.addLayout(head)
-        self.value_label = Text("—", "metric", "text", tabular=True)
+        self.value_label = Text("-", "metric", "text", tabular=True)
         self.lay.addWidget(self.value_label)
         self.caption = Text("", "caption", "text_3")
         self.lay.addWidget(self.caption)
@@ -94,7 +94,7 @@ class StatCard(Card):
     def set_value(self, v: float | None, caption: str = "", animate: bool = True) -> None:
         self.caption.setText(caption)
         if v is None:
-            self.value_label.setText("—")
+            self.value_label.setText("-")
             self._has_value = False
             return
         if not self._has_value:

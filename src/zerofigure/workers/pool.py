@@ -3,15 +3,16 @@
 Each :class:`WorkerProcess` owns one child process (``multiprocessing`` *spawn* context)
 that executes one task at a time.  This gives:
 
-* parser isolation — a crash in a native PDF library only kills the worker, never the UI;
-* hard limits — per-process memory caps (Job Object) and wall-clock timeouts;
-* true parallelism — CPU-heavy work does not contend with the UI thread's GIL;
-* reliable cancellation — cooperative first, forced termination after a grace period.
+* parser isolation - a crash in a native PDF library only kills the worker, never the UI;
+* hard limits - per-process memory caps (Job Object) and wall-clock timeouts;
+* true parallelism - CPU-heavy work does not contend with the UI thread's GIL;
+* reliable cancellation - cooperative first, forced termination after a grace period.
 """
 from __future__ import annotations
 
 import logging
 import multiprocessing as mp
+import os
 import queue
 import threading
 import time
@@ -32,6 +33,8 @@ def _worker_main(inq, outq, cancel_evt, pause_evt, temp_root: str | None, env: d
     import os
     for k, v in (env or {}).items():
         os.environ[k] = v
+    from zerofigure.security.executables import harden_process
+    harden_process()
     from zerofigure.security.sandbox import block_network, lower_priority
     lower_priority()
     block_network()
@@ -49,6 +52,8 @@ def _worker_main(inq, outq, cancel_evt, pause_evt, temp_root: str | None, env: d
             return
         task_id, op, params = item
         cancel_evt.clear()
+        from zerofigure.security.paths import set_task_tag
+        set_task_tag(task_id)
 
         def emit(kind: str, *payload: Any, _tid=task_id) -> None:
             outq.put(("event", _tid, kind, payload))
@@ -73,7 +78,7 @@ def _worker_main(inq, outq, cancel_evt, pause_evt, temp_root: str | None, env: d
             result = OperationResult(op=op, status=FAILED,
                                      message="The document needs more memory than the configured limit.").to_dict()
             result["details"]["error_code"] = "memory"
-        except Exception as exc:  # unexpected — log type and traceback, never params (may hold passwords)
+        except Exception as exc:  # unexpected - log type and traceback, never params (may hold passwords)
             wlog.error("Task %s (%s) failed: %s\n%s", task_id, op, type(exc).__name__,
                        "".join(traceback.format_exception(type(exc), exc, exc.__traceback__, limit=12)))
             msg = str(exc).splitlines()[0][:200] if str(exc) else type(exc).__name__
@@ -83,6 +88,7 @@ def _worker_main(inq, outq, cancel_evt, pause_evt, temp_root: str | None, env: d
             ctx.cleanup()
         if not result.get("duration"):
             result["duration"] = round(time.perf_counter() - t0, 3)
+        result = scrub_result_text(result, params)
         try:
             outq.put(("done", task_id, result))
         except Exception:
@@ -182,15 +188,67 @@ class WorkerProcess:
     # ------------------------------------------------------------------ execution
     def execute(self, task_id: str, op: str, params: dict, on_event: Callable[[str, tuple], None] | None = None,
                 timeout: float | None = None) -> dict:
-        """Run a task synchronously (call from a background thread)."""
+        """Run a task synchronously (call from a background thread).
+
+        A cancel requested before or while the worker is starting is honoured: the task is not sent."""
+        result = self._execute(task_id, op, params, on_event, timeout)
+        code = (result.get("details") or {}).get("error_code")
+        if self._killed_during(task_id) or code in ("crash", "memory", "timeout"):
+            self._sweep(task_id, params)
+        return result
+
+    def _killed_during(self, task_id: str) -> bool:
+        return getattr(self, "_killed_task", None) == task_id
+
+    def _sweep(self, task_id: str, params: dict) -> None:
+        """The worker died or was stopped mid-task, so its own clean-up never ran: remove its temp folder
+        (it may hold a full, possibly decrypted, copy of the document) and half-written outputs."""
+        import glob
+        import shutil as _sh
+        import tempfile as _tf
+        from zerofigure.security.paths import long_path, task_tag_for
+        root = self.temp_root or _tf.gettempdir()
+        tag = task_tag_for(task_id)
+        for _ in range(3):
+            left = glob.glob(os.path.join(glob.escape(root), f"zf-{glob.escape(task_id)}-*"))
+            folders = set()
+            for p in _param_paths(params):
+                folders.add(p if os.path.isdir(p) else os.path.dirname(p))
+            for k in ("out_dir", "diff_dir"):
+                v = params.get(k) if isinstance(params, dict) else None
+                if isinstance(v, str) and v:
+                    folders.add(v)
+            for f in folders:
+                if tag and f and os.path.isdir(f):
+                    left += glob.glob(os.path.join(glob.escape(f), f".~zf-{tag}-*"))
+            if not left:
+                return
+            for p in left:
+                try:
+                    if os.path.isdir(p):
+                        _sh.rmtree(long_path(p), ignore_errors=True)
+                    else:
+                        os.remove(long_path(p))
+                except OSError:
+                    pass
+            time.sleep(0.3)   # files of a just-killed process can stay locked for a moment
+
+    def _execute(self, task_id: str, op: str, params: dict, on_event, timeout) -> dict:
+        self._killed_task = None
+        cancel_before = self._cancel_requested
         self.ensure_started()
         self.busy = True
-        self._cancel_requested = None
         try:
+            # a cancel that arrived while the worker process was starting must not be lost
+            if cancel_before is not None or self._cancel_requested is not None:
+                self._cancel_requested = None
+                return OperationResult(op=op, status=CANCELLED, message="Cancelled by user.").to_dict()
             self._cancel.clear()
             self._pause.clear()
             assert self._inq is not None and self._outq is not None
             self._inq.put((task_id, op, params))
+            if self._cancel_requested is not None:
+                self._cancel.set()
             started = time.monotonic()
             while True:
                 try:
@@ -215,20 +273,24 @@ class WorkerProcess:
                 if self._proc is None or not self._proc.is_alive():
                     code = self._proc.exitcode if self._proc is not None else None
                     self._proc = None
+                    self._killed_task = task_id
                     if self._cancel_requested is not None:
                         return OperationResult(op=op, status=CANCELLED, message="Cancelled by user.").to_dict()
                     return self._crash_result(op, code)
                 if self._cancel_requested is not None and time.monotonic() - self._cancel_requested > CANCEL_GRACE_SECONDS:
                     self.kill()
+                    self._killed_task = task_id
                     return OperationResult(op=op, status=CANCELLED, message="Cancelled by user.").to_dict()
                 if timeout and (time.monotonic() - started) > timeout:
                     self.kill()
+                    self._killed_task = task_id
                     r = OperationResult(op=op, status=FAILED,
                                         message=f"The operation exceeded the time limit ({int(timeout)} s) and was stopped.")
                     r.details["error_code"] = "timeout"
                     return r.to_dict()
         finally:
             self.busy = False
+            self._cancel_requested = None
 
     @staticmethod
     def _crash_result(op: str, exitcode: int | None) -> dict:
@@ -243,6 +305,51 @@ class WorkerProcess:
         r.details["error_code"] = code
         r.details["exit_code"] = exitcode
         return r.to_dict()
+
+
+def _param_paths(params: dict) -> list[str]:
+    out: list[str] = []
+    for k in ("input", "output", "path", "a", "b", "out_dir", "diff_dir", "image_path", "p12_path"):
+        v = params.get(k) if isinstance(params, dict) else None
+        if isinstance(v, str) and v:
+            out.append(v)
+    for item in (params.get("inputs") or []) if isinstance(params, dict) else []:
+        v = item.get("path") if isinstance(item, dict) else item
+        if isinstance(v, str) and v:
+            out.append(v)
+    return out
+
+
+def scrub_result_text(result: dict, params: dict) -> dict:
+    """Error and warning text from PDF libraries quotes full paths. Results are shown on screen and kept
+    in the history (which may be set to keep names only), so folders are reduced to the file name."""
+    import os
+    import re
+    paths = sorted({p for p in _param_paths(params)}, key=len, reverse=True)
+
+    def clean(text: str) -> str:
+        if not isinstance(text, str) or not text:
+            return text
+        for p in paths:
+            for variant in {p, p.replace("\\", "/"), p.replace("/", "\\"), "\\\\?\\" + p}:
+                if variant in text:
+                    text = text.replace(variant, os.path.basename(p.rstrip("\\/")) or "file")
+        # any other absolute path (temp files, library internals) - Windows and macOS/Linux forms
+        text = re.sub(r"(?i)(?:\\\\\?\\)?[a-z]:\\(?:[^\\\r\n'\"<>|*?:]+\\)+([^\\\r\n'\"<>|*?:]+)", r"\1", text)
+        text = re.sub(r"(?<![\w.])/(?:tmp|var|home|Users|private|opt|mnt|media|Volumes|run|root|srv)/"
+                      r"(?:[^/\r\n'\"]+/)*([^/\r\n'\"]+?)(?=['\"\r\n,)]|\s|$)", r"\1", text)
+        return text
+
+    try:
+        result["message"] = clean(result.get("message", ""))
+        if isinstance(result.get("warnings"), list):
+            result["warnings"] = [clean(w) for w in result["warnings"]]
+        det = result.get("details")
+        if isinstance(det, dict) and isinstance(det.get("hint"), str):
+            det["hint"] = clean(det["hint"])
+    except Exception:
+        pass
+    return result
 
 
 def run_inline(op: str, params: dict, ctx: TaskContext | None = None) -> dict:
@@ -261,4 +368,4 @@ def run_inline(op: str, params: dict, ctx: TaskContext | None = None) -> dict:
         ctx.cleanup()
     if not result.get("duration"):
         result["duration"] = round(time.perf_counter() - t0, 3)
-    return result
+    return scrub_result_text(result, params)

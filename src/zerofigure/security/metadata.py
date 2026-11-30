@@ -49,7 +49,7 @@ def _s(value: Any, limit: int = 300) -> str:
         text = str(value)
     except Exception:
         text = repr(value)
-    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f‪-‮⁦-⁩]", "", text)
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", text)
     return text[:limit]
 
 

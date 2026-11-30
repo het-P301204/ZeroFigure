@@ -92,6 +92,12 @@ def run(report_path: str) -> int:
             r = worker.execute(f"st-{op}-{len(results)}", op, params, timeout=300)
             status = r.get("status")
             passed = status in ("success", "warning", "kept_original")
+            if (op == "ocr" and not passed and os.name != "nt"
+                    and (r.get("details") or {}).get("error_code") == "no_tesseract"):
+                # Windows builds bundle Tesseract; on macOS it is an optional Homebrew install.
+                results.append({"op": op, "status": "skipped", "passed": True,
+                                "message": "Tesseract not installed (optional on macOS)", "seconds": 0})
+                continue
             if op == "ocr" and passed:
                 import pymupdf
                 with pymupdf.open(str(tmp / "ocr.pdf")) as d:

@@ -26,7 +26,7 @@ distribution (`licenses/python/<package>` for Python packages, `licenses/*.txt` 
 | GCC runtime (libstdc++, libgcc), winpthreads | bundled with Tesseract | GPL-3.0 with GCC Runtime Library Exception / MIT+BSD | C++ runtime for Tesseract |
 | Python | 3.13 | PSF License | Runtime (embedded by PyInstaller) |
 | PyInstaller bootloader | 6.22.3 | GPL-2.0-or-later with bootloader exception | Executable packaging |
-| Segoe UI Variable / Cascadia Mono | system fonts | Microsoft (not redistributed) | Typography — used from Windows, not bundled |
+| Segoe UI Variable / Cascadia Mono | system fonts | Microsoft (not redistributed) | Typography - used from Windows, not bundled |
 
 ## Why AGPL-3.0
 

@@ -1,7 +1,7 @@
 # ZeroFigure backend contracts
 
 This document fixes the interfaces between the UI and the backend task modules. **Do not change
-these signatures or parameter names without updating this file** — the UI is written against them.
+these signatures or parameter names without updating this file** - the UI is written against them.
 
 ## Environment
 
@@ -15,7 +15,7 @@ these signatures or parameter names without updating this file** — the UI is w
   is bundled under `<resource_root>/tesseract` (see `zerofigure.app.paths.bundled_tesseract_dir()`).
 * Ghostscript is NOT available and must not be used.
 
-## Shared building blocks (already implemented — use them, don't re-implement)
+## Shared building blocks (already implemented - use them, don't re-implement)
 
 | Module | Use |
 |---|---|
@@ -89,13 +89,13 @@ naming: "{name}_part{n}"` (placeholders `{name}`, `{n}`, `{start}`, `{end}`, `{t
 
 ### organize
 `input, output, pages: [{src: "<path>" | "", index: int (0-based in src), rotate: 0|90|180|270, blank: false,
-width?: float, height?: float}], passwords?: {path: pw}` — `src == ""` means the main input. `blank: true` inserts a blank page
+width?: float, height?: float}], passwords?: {path: pw}` - `src == ""` means the main input. `blank: true` inserts a blank page
 (width/height in points, default = previous page size). Rotation is *added* to the page's existing rotation.
 
 ### images_to_pdf
 `inputs: [image paths (jpg,png,tif,tiff,bmp,webp,gif)], output, page_size: "fit"|"A4"|"Letter"|"Legal"|"A3"|"A5",
 orientation: "auto"|"portrait"|"landscape", margin_mm: float, background: "#RRGGBB", jpeg_quality: int|None (None=keep
-original encoding where possible), fit: "contain"|"cover"|"stretch"` — multipage TIFF frames become pages.
+original encoding where possible), fit: "contain"|"cover"|"stretch"` - multipage TIFF frames become pages.
 
 ### pdf_to_images
 `input, out_dir, format: "jpg"|"png"|"tiff", dpi: int, jpeg_quality: int, pages: "", multipage_tiff: bool,
@@ -108,7 +108,7 @@ background: "#RRGGBB"|None, naming: "{name}_page{n}"`
 `input, out_dir, pages: "", min_width: int=32, min_height: int=32, dedupe: bool=True, format: "original"|"png"`
 
 ### office_to_pdf
-`input (.docx/.doc/.odt/.xlsx/.pptx/.rtf ...), output` — uses a locally installed LibreOffice (`soffice.exe`) if found
+`input (.docx/.doc/.odt/.xlsx/.pptx/.rtf ...), output` - uses a locally installed LibreOffice (`soffice.exe`) if found
 (`find_office_converter() -> str|None` in the same module). OperationError(code="no_converter") otherwise.
 
 ### watermark
@@ -163,7 +163,7 @@ Module `zerofigure.encryption.passwords`: `password_strength(pw) -> {score: 0..4
 ### redact_scan
 `input, terms: [{text, case_sensitive: bool, whole_word: bool}], patterns: ["email","phone","ssn","credit_card","iban","ip",
 "date", "custom:<regex>"], pages: ""` → details: `{matches: [{id, page, rect: [x0,y0,x1,y1], text, kind}], scanned_pages: [int]
-(pages without extractable text — cannot be reliably redacted by search)}`
+(pages without extractable text - cannot be reliably redacted by search)}`
 
 ### redact
 `input, output, areas: [{page, rect: [x0,y0,x1,y1]}], terms: [...], patterns: [...], images: "remove"|"blank_area"|"none"
@@ -185,7 +185,7 @@ embedded_files: bool, javascript: bool, external_actions: bool, piece_info: bool
 ### sign
 `input, output, p12_path, p12_password, field_name: "Signature1", reason, location, contact, appearance: {visible: bool,
 page: 0-based (-1 = last), rect: [x0,y0,x1,y1] (PDF points, origin top-left like PyMuPDF), text: str|None, show_date: bool,
-image_path: str|None}` — pyHanko, incremental save (required for signatures). Verifies the produced signature.
+image_path: str|None}` - pyHanko, incremental save (required for signatures). Verifies the produced signature.
 
 ### verify_signatures
 `input, password?` → details: `{signatures: [{field, signer, signing_time, intact: bool, valid: bool, trusted: bool,
@@ -197,13 +197,13 @@ Module `zerofigure.signatures.certs`: `load_p12_info(path, password) -> {subject
 
 ## In-process Python APIs used across modules
 
-* `zerofigure.compression.engine.compress_file(params: dict, ctx: TaskContext) -> OperationResult` — same params as
+* `zerofigure.compression.engine.compress_file(params: dict, ctx: TaskContext) -> OperationResult` - same params as
   the `compress` op (task_compress is a thin wrapper). Used by merge/protect "compress as well" options.
 * `zerofigure.encryption.protect.apply_protection(src: str, dst: str, user_password: str, owner_password: str,
-  permissions: dict) -> None` — AES-256 encrypt `src` into `dst` (dst is a plain path; caller handles atomicity) and
+  permissions: dict) -> None` - AES-256 encrypt `src` into `dst` (dst is a plain path; caller handles atomicity) and
   verify; raises OperationError. Used by compress/merge "protect as well" options.
 * `zerofigure.validation.verify.verify_documents(original: str, output: str, *, mode: str, level: str, ctx,
-  password: str|None = None, expect_lossless: bool) -> list[Check]` — QA engine, reusable by other tools.
+  password: str|None = None, expect_lossless: bool) -> list[Check]` - QA engine, reusable by other tools.
 * `zerofigure.validation.ssim.ssim(a: np.ndarray, b: np.ndarray) -> float` (grayscale float arrays, same shape).
 
 ### render / doc_info  (implemented by the UI owner in `zerofigure/pdf_tools/render.py`)

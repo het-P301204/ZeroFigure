@@ -230,7 +230,7 @@ def verify_documents(original: str, output: str, *, mode: str, level: str, ctx: 
             add("Structure", FAIL, "The output unexpectedly requires a password.")
             return checks
         if out_doc.is_repaired:
-            add("Structure", FAIL, "The output needed repair to open — it is not well-formed.")
+            add("Structure", FAIL, "The output needed repair to open - it is not well-formed.")
             return checks
         warn_list = [p for p in problems if not p.startswith("ERROR")]
         if warn_list:
@@ -425,7 +425,7 @@ def verify_documents(original: str, output: str, *, mode: str, level: str, ctx: 
             elif lo < SSIM_FAIL:
                 add("Visual similarity (SSIM)", FAIL, detail)
             elif lo < SSIM_WARN:
-                add("Visual similarity (SSIM)", WARN, detail + " — visible differences are possible")
+                add("Visual similarity (SSIM)", WARN, detail + " - visible differences are possible")
             else:
                 add("Visual similarity (SSIM)", PASS, detail)
         ctx.progress(1.0)

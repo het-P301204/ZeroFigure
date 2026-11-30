@@ -13,6 +13,28 @@ from zerofigure.components.inputs import ComboBox, Field, PasswordField, SizeInp
 from zerofigure.motion.engine import fade_in
 from zerofigure.utils.fmt import human_size
 
+
+def copy_secret(text: str, clear_after_ms: int = 60_000) -> None:
+    """Copy a password without it reaching Windows clipboard history (Win+V) or the cloud clipboard,
+    and clear it again after a minute if it is still there."""
+    from PySide6.QtCore import QMimeData, QTimer
+    md = QMimeData()
+    md.setText(text)
+    zero = (0).to_bytes(4, "little")   # DWORD 0
+    for fmt, value in (("ExcludeClipboardContentFromMonitorProcessing", b"\x00"),
+                       ("CanIncludeInClipboardHistory", zero), ("CanUploadToCloudClipboard", zero)):
+        md.setData(f'application/x-qt-windows-mime;value="{fmt}"', value)
+    cb = QGuiApplication.clipboard()
+    cb.setMimeData(md)
+
+    def _clear() -> None:
+        try:
+            if cb.text() == text:
+                cb.clear()
+        except Exception:
+            pass
+    QTimer.singleShot(clear_after_ms, _clear)
+
 MODES = [
     ("lossless", "Strict lossless", "Structural optimisation only. Pixels, text and fonts stay identical.", "diamond", "Exact", "success"),
     ("visually_lossless", "Visually lossless", "Re-encodes oversized images at high quality (~300 dpi).", "eye", "", ""),
@@ -182,7 +204,7 @@ class CompressionOptions(QWidget):
             c.setChecked(k == key)
         notes = {
             "lossless": ("Strict lossless", "No image is downsampled or re-encoded. Size reduction comes from "
-                         "structure only, so savings vary (often 0–30%).", "info"),
+                         "structure only, so savings vary (often 0-30%).", "info"),
             "visually_lossless": ("This mode may modify image data",
                                   "Images are re-encoded at high quality targeting no perceptible difference. "
                                   "Text and vector graphics are untouched.", "info"),
@@ -260,7 +282,7 @@ class ProtectOptions(QWidget):
         gen_row.addWidget(self.copy_btn)
         gen_row.addStretch(1)
         lay.addLayout(gen_row)
-        self.owner = PasswordField("Owner (permissions) password — optional")
+        self.owner = PasswordField("Owner (permissions) password - optional")
         lay.addWidget(Field("Owner password", self.owner, "Required to change permissions. A random one is used if empty."))
         perms = ExpandablePanel("Permissions", subtitle="What readers may do after opening", expanded=not compact)
         self.p_print = CheckBox("Allow printing", True)
@@ -295,8 +317,9 @@ class ProtectOptions(QWidget):
         self.copy_btn.setVisible(True)
 
     def _copy(self) -> None:
-        QGuiApplication.clipboard().setText(self.user.text())
-        ctx().toast("Password copied", "Store it somewhere safe — it cannot be recovered.", "success")
+        copy_secret(self.user.text())
+        ctx().toast("Password copied", "Paste it into your password manager - the clipboard is cleared in "
+                    "60 seconds and the password is kept out of clipboard history and cloud sync.", "success")
 
     def validate(self, require_user: bool = False) -> str | None:
         u, c = self.user.text(), self.confirm.text()

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=ZeroFigure
+GenericName=PDF Compressor
+Comment=Private, offline PDF compression, redaction and security - nothing is uploaded
+Exec=zerofigure %F
+Icon=zerofigure
+Terminal=false
+Categories=Office;Utility;
+MimeType=application/pdf;
+Keywords=pdf;compress;shrink;redact;protect;password;merge;split;ocr;sign;offline;privacy;
+StartupWMClass=ZeroFigure
+StartupNotify=true

@@ -4,3 +4,7 @@
 *.ico binary
 *.p12 binary
 *.pdf binary
+# Shell scripts, Linux desktop files and CI workflows keep LF line endings on every checkout
+*.sh       text eol=lf
+*.desktop  text eol=lf
+*.yml      text eol=lf

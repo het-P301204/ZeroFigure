@@ -5,7 +5,7 @@ operating system CSPRNG through :mod:`secrets`.
 
 The strength estimator is an entropy model with penalties (in the spirit of zxcvbn, but much
 smaller): it starts from ``length * log2(character pool)`` and then discounts characters that
-belong to well-known weak constructions — very common passwords, dictionary words (also in
+belong to well-known weak constructions - very common passwords, dictionary words (also in
 "leet" spelling), keyboard/alphabet sequences, repeated characters, repeated chunks and years.
 Feedback strings are generic and never quote any part of the password.
 """

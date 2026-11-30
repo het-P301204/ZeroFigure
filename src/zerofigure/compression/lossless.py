@@ -3,8 +3,8 @@
 What this pass does (never touching decoded content):
 
 * decodes streams that only use *generalized* filters (Flate, LZW, ASCIIHex, ASCII85,
-  RunLength) and re-encodes them with Flate level 9 — for raster data also with PNG
-  predictors — keeping the result only when it is smaller and decodes back identically;
+  RunLength) and re-encodes them with Flate level 9 - for raster data also with PNG
+  predictors - keeping the result only when it is smaller and decodes back identically;
 * strips redundant ASCII wrappers in front of image codecs (DCT/JPX/JBIG2/CCITT data is
   never decoded);
 * compresses uncompressed streams (QPDF ``compress_streams``);
@@ -125,7 +125,7 @@ def _peel_prefix(pdf: pikepdf.Pdf, obj: pikepdf.Stream, filters: list[str], parm
         return False
     rest = filters[k:]
     if any(f not in IMAGE_CODECS for f in rest):
-        return False  # unknown or /Crypt filter — leave untouched
+        return False  # unknown or /Crypt filter - leave untouched
     raw = obj.read_raw_bytes()
     tmp = pikepdf.Stream(pdf, raw)
     tmp.Filter = as_filter_value(filters[:k])

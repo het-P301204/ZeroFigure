@@ -19,7 +19,8 @@ DEFAULTS: dict[str, Any] = {
     "default_mode": "balanced",
     "default_target_bytes": 10 * 1024 * 1024,
     "verify_level": "standard",     # quick | standard | thorough
-    "output_dir": "",               # empty = next to the original
+    "save_mode": "original",        # original (next to the input) | folder (output_dir) | ask (Save As each run)
+    "output_dir": "",               # used when save_mode == "folder"
     "naming_pattern": "{name}{suffix}",
     "suffixes": {
         "compress": "_compressed", "protect": "_protected", "unlock": "_unlocked",
@@ -40,6 +41,8 @@ DEFAULTS: dict[str, Any] = {
     "open_folder_after": False,
     "confirm_maximum_mode": True,
     "show_splash": True,
+    "lite_mode": None,              # None = decide once from the hardware; True/False = the user's choice
+    "lite_mode_notice_shown": False,
     "window_geometry": "",
     "remember_cert_path": "",
 }

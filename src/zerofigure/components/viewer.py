@@ -1,13 +1,15 @@
 """Document viewer and comparison views.
 
-* :class:`DocumentViewer` — continuous scrolling, progressive (lazy) page rendering through the
+* :class:`DocumentViewer` - continuous scrolling, progressive (lazy) page rendering through the
   isolated render service, smooth zoom, fit-width / fit-page, page navigation, keyboard and
   Ctrl+wheel zoom, optional overlay painting and region selection hooks (used by Redact).
-* :class:`CompareViewer` — two viewers with synchronised scrolling and zoom.
-* :class:`SwipeView` — one page of A and B superimposed with a draggable divider, plus an
+* :class:`CompareViewer` - two viewers with synchronised scrolling and zoom.
+* :class:`SwipeView` - one page of A and B superimposed with a draggable divider, plus an
   optional difference-highlight overlay produced by the compare backend.
 """
 from __future__ import annotations
+
+from zerofigure.app.performance import render_dpr
 
 import math
 import os
@@ -113,7 +115,7 @@ class DocumentViewer(QWidget):
         bl.addStretch(1)
         self.prev_btn = IconButton("chevron-up", "Previous page", size=30, icon_size=16)
         self.next_btn = IconButton("chevron-down", "Next page", size=30, icon_size=16)
-        self.page_label = Text("–", "small", "text_2", tabular=True)
+        self.page_label = Text(" - ", "small", "text_2", tabular=True)
         self.zoom_out_btn = IconButton("zoom-out", "Zoom out (Ctrl+-)", size=30, icon_size=16)
         self.zoom_label = Text("100%", "small", "text_2", tabular=True)
         self.zoom_label.setFixedWidth(44)
@@ -282,7 +284,7 @@ class DocumentViewer(QWidget):
 
     def _update_page_label(self) -> None:
         if not self._page_rects:
-            self.page_label.setText("–")
+            self.page_label.setText(" - ")
             return
         top = self.scroll.verticalScrollBar().value() + self.scroll.viewport().height() * 0.35
         cur = 0
@@ -303,7 +305,7 @@ class DocumentViewer(QWidget):
 
     # ------------------------------------------------------------------ rendering
     def _target_width(self, r: QRectF) -> int:
-        dpr = self.devicePixelRatioF() or 1.0
+        dpr = render_dpr(self)
         w = r.width() * dpr
         return max(64, min(4096, int(math.ceil(w / 64.0) * 64)))
 

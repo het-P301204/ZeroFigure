@@ -1,7 +1,7 @@
 """Document inspector: structure, fonts, images (effective dpi), annotations, forms, attachments,
 JavaScript, external links, storage breakdown and recommendations derived from the actual file.
 
-Fast by design — no page is rendered.  Per page only resource lookups, ``get_links`` and (for pages
+Fast by design - no page is rendered.  Per page only resource lookups, ``get_links`` and (for pages
 that have images) ``get_image_info``, which traces image placement without rasterising.
 """
 from __future__ import annotations
@@ -490,32 +490,32 @@ def _recommendations(file_info: dict, fonts: list, images: list, hi_dpi: set, at
                      storage: dict | None, size: int, image_only_pages: int, annotations: dict) -> list[str]:
     recs: list[str] = []
     if hi_dpi:
-        recs.append(f"{plural(len(hi_dpi), 'image')} {'is' if len(hi_dpi) == 1 else 'are'} above {HIGH_DPI} dpi — "
+        recs.append(f"{plural(len(hi_dpi), 'image')} {'is' if len(hi_dpi) == 1 else 'are'} above {HIGH_DPI} dpi - "
                     "Balanced compression will downsample them.")
     if storage and size > 0:
         img_share = storage["images"] / size
         text_share = (storage["fonts"] + storage["content"]) / size
         if img_share > 0.6:
-            recs.append(f"Images make up {img_share * 100:.0f}% of the file — image compression has the biggest effect.")
+            recs.append(f"Images make up {img_share * 100:.0f}% of the file - image compression has the biggest effect.")
         elif text_share >= 0.85 and img_share < 0.1:
-            recs.append(f"Already compact: {text_share * 100:.0f}% of bytes are text/fonts — expect only small "
+            recs.append(f"Already compact: {text_share * 100:.0f}% of bytes are text/fonts - expect only small "
                         "gains from compression.")
         if storage["overhead"] / size > 0.25 and size > 100 * 1024:
-            recs.append(f"Object/cross-reference overhead is {storage['overhead'] / size * 100:.0f}% of the file — "
+            recs.append(f"Object/cross-reference overhead is {storage['overhead'] / size * 100:.0f}% of the file - "
                         "lossless compression with object streams will reduce it.")
     unc = scan.get("uncompressed") or {}
     if unc.get("count"):
-        recs.append(f"{plural(unc['count'], 'uncompressed stream')} ({human_size(unc['bytes'])}) — lossless "
+        recs.append(f"{plural(unc['count'], 'uncompressed stream')} ({human_size(unc['bytes'])}) - lossless "
                     "compression will shrink them.")
     if scan.get("duplicate_images"):
         recs.append(f"{plural(scan['duplicate_images'], 'duplicate image')} ({human_size(scan['duplicate_bytes'])}) "
-                    "— compression with duplicate removal will merge them.")
+                    " - compression with duplicate removal will merge them.")
     if attachments:
         total = sum(a["size"] for a in attachments)
         recs.append(f"{plural(len(attachments), 'embedded file')} ({human_size(total)}) can be removed with "
                     "Metadata Cleaner.")
     if scan.get("javascript"):
-        recs.append(f"{plural(scan['javascript'], 'JavaScript action')} found — remove them with Metadata Cleaner "
+        recs.append(f"{plural(scan['javascript'], 'JavaScript action')} found - remove them with Metadata Cleaner "
                     "unless the form needs them.")
     if scan.get("thumbnails"):
         recs.append(f"{plural(scan['thumbnails'], 'embedded page thumbnail')} can be stripped (Metadata Cleaner or "
@@ -523,19 +523,19 @@ def _recommendations(file_info: dict, fonts: list, images: list, hi_dpi: set, at
     unembedded = sorted({f["name"] for f in fonts if not f["embedded"]})
     if unembedded:
         recs.append(f"{plural(len(unembedded), 'font')} not embedded ({', '.join(unembedded[:5])}"
-                    f"{'…' if len(unembedded) > 5 else ''}) — text may look different on other computers; PDF/A "
+                    f"{'…' if len(unembedded) > 5 else ''}) - text may look different on other computers; PDF/A "
                     "conversion embeds standard fonts only.")
     if image_only_pages:
         recs.append(f"{plural(image_only_pages, 'page')} contain{'s' if image_only_pages == 1 else ''} only images "
-                    "(no text layer) — run OCR to make them searchable.")
+                    "(no text layer) - run OCR to make them searchable.")
     if file_info.get("signatures"):
-        recs.append("The document is digitally signed — editing tools will invalidate the signature; check it with "
+        recs.append("The document is digitally signed - editing tools will invalidate the signature; check it with "
                     "Verify Signatures.")
     if file_info.get("encryption_method", "") and str(file_info.get("encryption_method")).startswith("RC4"):
-        recs.append(f"Uses weak {file_info['encryption_method']} encryption — re-protect with AES-256.")
+        recs.append(f"Uses weak {file_info['encryption_method']} encryption - re-protect with AES-256.")
     if not file_info.get("linearized") and size > 5 * 1024 * 1024:
-        recs.append("Not optimised for fast web view — enable linearization when compressing if it will be "
+        recs.append("Not optimised for fast web view - enable linearization when compressing if it will be "
                     "served online.")
     if not recs:
-        recs.append("No issues found — the document is already well structured.")
+        recs.append("No issues found - the document is already well structured.")
     return recs

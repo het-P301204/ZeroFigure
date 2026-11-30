@@ -1,4 +1,4 @@
-"""Dashboard — real statistics from local history, quick drop area, recent activity, privacy."""
+"""Dashboard - real statistics from local history, quick drop area, recent activity, privacy."""
 from __future__ import annotations
 
 import datetime as dt
@@ -103,7 +103,7 @@ class ActivityRow(QWidget):
                                "error" if row["status"] == "failed" else "accent"))
         texts = QVBoxLayout()
         texts.setSpacing(1)
-        name = Text(row.get("input_name") or "—", "small", "text")
+        name = Text(row.get("input_name") or "-", "small", "text")
         name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         texts.addWidget(name)
         sub = f"{item.label if item else row.get('tool')} · {ago(row['ts'])}"
@@ -126,7 +126,7 @@ class ActivityRow(QWidget):
 
 class DashboardPage(Page):
     def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent, "Dashboard", "Private, offline PDF workspace — nothing leaves this computer.",
+        super().__init__(parent, "Dashboard", "Private, offline PDF workspace - nothing leaves this computer.",
                          "dashboard", scroll=True)
         c = ctx()
         stats = QGridLayout()
@@ -230,9 +230,9 @@ class DashboardPage(Page):
         self.s_saved.set_value(s.storage_saved if s.compressions else None,
                                "Across all compressions" if s.compressions else "Compress a PDF to start", animate)
         self.s_avg.set_value(s.average_compression if s.average_compression is not None else None,
-                             "Mean size reduction" if s.average_compression is not None else "—", animate)
+                             "Mean size reduction" if s.average_compression is not None else "-", animate)
         self.s_ok.set_value(s.successful if has else None, f"{s.failed} failed" if s.failed else
-                            ("No failures" if has else "—"), animate)
+                            ("No failures" if has else "-"), animate)
         # quick access: frequently used tools (real usage), padded with defaults
         while self.tools_grid.count():
             w = self.tools_grid.takeAt(0).widget()

@@ -4,7 +4,7 @@ Outputs (assets/branding):
   zerofigure-mark.svg / -mark-light.svg / -mark-mono.svg   compact brand marks
   zerofigure-logo-dark.svg / -logo-light.svg              mark + wordmark
   zerofigure-animated.svg                                 SMIL animated logo (offline, no JS)
-  zerofigure.ico                                          16–256 px Windows icon
+  zerofigure.ico                                          16-256 px Windows icon
   zerofigure-256.png, zerofigure-1024.png                 raster masters
   installer-wizard*.bmp / installer-small*.bmp           Inno Setup artwork (100%/150%/200%)
 Also exports the navigation/UI icon set to assets/icons/*.svg.

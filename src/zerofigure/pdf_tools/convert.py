@@ -13,6 +13,7 @@ import re
 import shutil
 import statistics
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -39,7 +40,7 @@ MM = 72.0 / 25.4
 OFFICE_EXTS = {".doc", ".docx", ".docm", ".dot", ".dotx", ".odt", ".ott", ".rtf", ".txt", ".wpd", ".wps",
                ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".ots", ".csv",
                ".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".odp", ".otp", ".odg", ".vsd", ".vsdx",
-               ".pub", ".htm", ".html", ".xml", ".epub"}
+               ".pub", ".epub"}   # no .htm/.html/.xml: web formats are built around fetching remote content
 OFFICE_TIMEOUT = 300.0
 OFFICE_NOTICE = ("Converted with LibreOffice; layout and fonts may differ from the original application "
                  "(e.g. Microsoft Office). Please review the result.")
@@ -384,7 +385,7 @@ def task_images_to_pdf(params: dict, ctx: TaskContext) -> dict:
                 if chk.page_count != expected:
                     r.add_check("Page count", FAIL, f"Expected {expected} pages, found {chk.page_count}.")
                 else:
-                    r.add_check("Page count", PASS, f"{expected} page(s) — one per image/frame.")
+                    r.add_check("Page count", PASS, f"{expected} page(s) - one per image/frame.")
                 missing = [i + 1 for i in range(chk.page_count) if not chk.get_page_images(i)]
                 r.add_check("Images present", FAIL if missing else PASS,
                             f"Pages without image: {missing[:10]}" if missing else "Every page contains its image.")
@@ -822,23 +823,66 @@ def find_office_converter() -> str | None:
         except OSError:
             pass
         candidates.append(base / "OpenOffice 4" / "program" / "soffice.exe")
-    for c in candidates:
-        try:
-            if c.is_file():
-                return str(c)
-        except OSError:
-            continue
-    for name in ("soffice.exe", "soffice"):
-        found = shutil.which(name)
-        if found:
-            return found
-    return None
+    if sys.platform == "darwin":
+        for app in (Path("/Applications"), Path.home() / "Applications"):
+            candidates.append(app / "LibreOffice.app" / "Contents" / "MacOS" / "soffice")
+            candidates.append(app / "OpenOffice.app" / "Contents" / "MacOS" / "soffice")
+    # trusted install folders only: an 'soffice.bat' planted next to a document must never run
+    from zerofigure.security.executables import first_trusted, trusted_which
+    return first_trusted(candidates) or trusted_which("soffice.exe", "soffice")
 
 
 def _office_command(exe: str, input_path: Path, outdir: Path, profile_dir: Path) -> list[str]:
     return [exe, "--headless", "--invisible", "--norestore", "--nolockcheck", "--nodefault",
             "--nofirststartwizard", f"-env:UserInstallation={profile_dir.resolve().as_uri()}",
             "--convert-to", "pdf", "--outdir", str(outdir), str(input_path)]
+
+
+# A fresh, locked-down LibreOffice profile for every conversion: macros off, untrusted linked
+# content blocked, and all internet traffic sent to a dead local proxy, so a crafted document
+# cannot phone home (revealing that it was opened) or pull remote files into the PDF.
+_OFFICE_PROFILE = """<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Inet/Settings"><prop oor:name="ooInetProxyType" oor:op="fuse"><value>1</value></prop></item>
+<item oor:path="/org.openoffice.Inet/Settings"><prop oor:name="ooInetHTTPProxyName" oor:op="fuse"><value>127.0.0.1</value></prop></item>
+<item oor:path="/org.openoffice.Inet/Settings"><prop oor:name="ooInetHTTPProxyPort" oor:op="fuse"><value>9</value></prop></item>
+<item oor:path="/org.openoffice.Inet/Settings"><prop oor:name="ooInetHTTPSProxyName" oor:op="fuse"><value>127.0.0.1</value></prop></item>
+<item oor:path="/org.openoffice.Inet/Settings"><prop oor:name="ooInetHTTPSProxyPort" oor:op="fuse"><value>9</value></prop></item>
+<item oor:path="/org.openoffice.Inet/Settings"><prop oor:name="ooInetFTPProxyName" oor:op="fuse"><value>127.0.0.1</value></prop></item>
+<item oor:path="/org.openoffice.Inet/Settings"><prop oor:name="ooInetFTPProxyPort" oor:op="fuse"><value>9</value></prop></item>
+<item oor:path="/org.openoffice.Inet/Settings"><prop oor:name="ooInetNoProxy" oor:op="fuse"><value></value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item>
+</oor:items>
+"""
+
+
+def _seed_office_profile(profile: Path) -> None:
+    user = profile / "user"
+    user.mkdir(parents=True, exist_ok=True)
+    (user / "registrymodifications.xcu").write_text(_OFFICE_PROFILE, encoding="utf-8")
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """soffice.exe is a launcher for soffice.bin; stop the whole process tree, not just the launcher."""
+    try:
+        if os.name == "nt":
+            taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
+            subprocess.run([taskkill, "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=20,
+                           creationflags=_CREATE_NO_WINDOW)
+        else:
+            import signal
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except Exception:
+        pass
+    try:
+        proc.kill()
+        proc.wait(10)
+    except Exception:
+        pass
 
 
 def task_office_to_pdf(params: dict, ctx: TaskContext) -> dict:
@@ -871,22 +915,30 @@ def task_office_to_pdf(params: dict, ctx: TaskContext) -> dict:
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
     env.pop("PYTHONHOME", None)
+    env["NoDefaultCurrentDirectoryInExePath"] = "1"
+    for k in ("http_proxy", "https_proxy", "ftp_proxy", "HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY"):
+        env[k] = "http://127.0.0.1:9"
+    _seed_office_profile(profile)
     try:
-        proc = subprocess.run(cmd, shell=False, timeout=OFFICE_TIMEOUT, capture_output=True,
-                              stdin=subprocess.DEVNULL, creationflags=_CREATE_NO_WINDOW, env=env,
-                              cwd=str(work))
-    except subprocess.TimeoutExpired:
-        raise OperationError(f"The conversion took longer than {int(OFFICE_TIMEOUT)} seconds and was stopped.",
-                             code="timeout")
+        proc = subprocess.Popen(cmd, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                stdin=subprocess.DEVNULL, creationflags=_CREATE_NO_WINDOW, env=env, cwd=str(work),
+                                start_new_session=(os.name != "nt"))
     except OSError as exc:
         raise OperationError(f"LibreOffice could not be started ({exc.strerror or exc}).", code="no_converter")
+    try:
+        _out, _err = proc.communicate(timeout=OFFICE_TIMEOUT)
+        proc.stderr_bytes = _err  # type: ignore[attr-defined]
+    except subprocess.TimeoutExpired:
+        _kill_tree(proc)
+        raise OperationError(f"The conversion took longer than {int(OFFICE_TIMEOUT)} seconds and was stopped.",
+                             code="timeout")
     ctx.check()
     produced = out_dir_tmp / "document.pdf"
     if not produced.exists():
         pdfs = list(out_dir_tmp.glob("*.pdf"))
         produced = pdfs[0] if pdfs else produced
     if not produced.exists() or produced.stat().st_size == 0:
-        err = (proc.stderr or b"").decode("utf-8", "replace").strip().splitlines()
+        err = (getattr(proc, "stderr_bytes", b"") or b"").decode("utf-8", "replace").strip().splitlines()
         detail = err[0][:160] if err else f"exit code {proc.returncode}"
         raise OperationError(f"LibreOffice could not convert '{src.name}' ({detail}).", code="conversion_failed")
     ctx.progress(0.85, "Verifying")

@@ -2,7 +2,7 @@
 difference-highlight PNGs, and a structural comparison (fonts, images, annotations, bookmarks, links).
 
 "Visually similar" (SSIM of rendered pages) and "content identical" (same extracted text and same
-structure) are reported separately — a recompressed copy is usually visually similar but not
+structure) are reported separately - a recompressed copy is usually visually similar but not
 byte-identical, while re-typeset text can look alike yet differ in content.
 """
 from __future__ import annotations
@@ -261,7 +261,7 @@ def task_compare(params: dict, ctx: TaskContext) -> dict:
                    ("" if structure_equal else ", with structural differences") + ").")
     elif content_identical and visually_similar:
         verdict = (f"Content identical (same text); visually similar but not identical (lowest SSIM "
-                   f"{min_ssim:.4f}) — typical of recompressed images.")
+                   f"{min_ssim:.4f}) - typical of recompressed images.")
     elif content_identical:
         verdict = (f"Same text, but visible differences on {plural(len(diff_pages_visual), 'page')} "
                    f"(lowest SSIM {min_ssim:.3f}).")

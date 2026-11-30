@@ -30,7 +30,7 @@ PATTERNS = [("email", "Email addresses"), ("phone", "Phone numbers"), ("ssn", "U
 
 class RedactPage(Page):
     def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent, "Redact PDF", "Permanently remove sensitive text, images and areas — not just cover "
+        super().__init__(parent, "Redact PDF", "Permanently remove sensitive text, images and areas - not just cover "
                          "them.", "redact")
         self.src: str | None = None
         self.areas: list[dict] = []        # {id, page, rect}
@@ -243,7 +243,7 @@ class RedactPage(Page):
             pages = ", ".join(str(p + 1) for p in self.scanned_pages[:12])
             self.review_alert.set("Some pages have no extractable text",
                                   f"Pages {pages}{'…' if len(self.scanned_pages) > 12 else ''} look scanned. Search cannot "
-                                  "find text inside images — mark those areas manually or run OCR first.", "warning")
+                                  "find text inside images - mark those areas manually or run OCR first.", "warning")
             self.review_alert.setVisible(True)
         else:
             self.review_alert.setVisible(False)
@@ -301,7 +301,9 @@ class RedactPage(Page):
                 icon="redact", on_result=lambda ok: ok and self._run(areas, matches))
 
     def _run(self, areas: list[dict], matches: list[dict]) -> None:
-        out = ctx().output_path(self.src, "redact", out_dir=self.out_picker.resolve(self.src))
+        if not self.out_picker.prepare([self.src], kind="file", op="redact"):
+            return
+        out = self.out_picker.output_path(self.src, "redact")
         all_areas = [{"page": a["page"], "rect": a["rect"]} for a in areas] + \
                     [{"page": m["page"], "rect": m["rect"]} for m in matches]
         params = {"input": self.src, "output": out, "areas": all_areas,

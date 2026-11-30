@@ -94,7 +94,7 @@ def settings_for(mode: str, custom: dict | None = None) -> CompressionSettings:
 
     * preset modes ignore ``custom``;
     * ``custom`` starts from the *balanced* preset and overrides any given field;
-    * ``target`` returns the lossless structural settings — the target search
+    * ``target`` returns the lossless structural settings - the target search
       (:mod:`zerofigure.compression.target`) derives lossy candidates from them.
     """
     mode = (mode or "balanced").strip().lower()

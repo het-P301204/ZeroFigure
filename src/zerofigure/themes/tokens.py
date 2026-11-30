@@ -1,4 +1,4 @@
-"""ZeroFigure design tokens — the single source of truth for the visual language.
+"""ZeroFigure design tokens - the single source of truth for the visual language.
 
 Every colour, type size, spacing step, radius, shadow and motion timing used by the UI is
 defined here.  Components never hard-code visual values; they read ``theme.p`` (palette)
@@ -53,7 +53,7 @@ class Palette:
     focus: str
     selection: str
     titlebar_close_hover: str
-    # charts (derived from brand — sequential mint + neutrals)
+    # charts (derived from brand - sequential mint + neutrals)
     chart: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, object]:
@@ -97,9 +97,14 @@ LIGHT = Palette(
 
 class Font:
     """Typography scale (logical pixels; Qt scales for DPI)."""
-    FAMILY_CANDIDATES = ("Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Inter", "Arial")
-    DISPLAY_CANDIDATES = ("Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", "Inter", "Arial")
-    MONO_CANDIDATES = ("Cascadia Mono", "Cascadia Code", "Consolas", "Courier New")
+    # Windows first, then macOS (SF Pro when installed, Helvetica Neue ships with every Mac).
+    # Windows first, then macOS, then the common Linux desktop fonts (Kali/Debian/Ubuntu/Fedora).
+    FAMILY_CANDIDATES = ("Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "SF Pro Text", "Helvetica Neue",
+                         "Inter", "Noto Sans", "Ubuntu", "Cantarell", "DejaVu Sans", "Liberation Sans", "Arial")
+    DISPLAY_CANDIDATES = ("Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", "SF Pro Display",
+                          "Helvetica Neue", "Inter", "Noto Sans", "Ubuntu", "Cantarell", "DejaVu Sans", "Arial")
+    MONO_CANDIDATES = ("Cascadia Mono", "Cascadia Code", "Consolas", "SF Mono", "Menlo", "Monaco", "Noto Sans Mono",
+                       "Ubuntu Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New")
 
     DISPLAY = 34      # hero numbers
     METRIC = 26       # stat-card numbers

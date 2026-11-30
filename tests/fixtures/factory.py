@@ -124,7 +124,7 @@ def make_form_pdf(path: Path) -> Path:
 
 def make_scanned_pdf(path: Path, pages: int = 1, *, text: str = "INVOICE 2026 TOTAL AMOUNT 1234",
                      skew: float = 0.0) -> Path:
-    """A page that is a raster image of text (no text layer) — input for OCR tests."""
+    """A page that is a raster image of text (no text layer) - input for OCR tests."""
     doc = pymupdf.open()
     for i in range(pages):
         img = Image.new("L", (1700, 2200), 255)

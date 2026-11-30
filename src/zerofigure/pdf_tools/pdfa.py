@@ -29,6 +29,7 @@ import shutil
 import struct
 import zlib
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -461,7 +462,7 @@ class _Converter:
             for key in ("/OCProperties",):
                 if key in root:
                     del root[key]
-                    self.notes.append("Optional content (layers) removed — not allowed in PDF/A-1.")
+                    self.notes.append("Optional content (layers) removed - not allowed in PDF/A-1.")
         acro = root.get("/AcroForm")
         if isinstance(acro, pikepdf.Dictionary):
             if "/NeedAppearances" in acro:
@@ -1109,7 +1110,7 @@ def preflight(path: str | os.PathLike, level: str, ctx: TaskContext | None = Non
                 "None" if not jpx else f"{jpx} JPEG 2000 images (not allowed in PDF/A-1)")
             row("Transparency", PASS if not transparency else FAIL,
                 "No transparency" if not transparency else
-                f"{transparency} uses of transparency (soft masks, opacity, blend modes or transparency groups) — "
+                f"{transparency} uses of transparency (soft masks, opacity, blend modes or transparency groups) - "
                 "PDF/A-1 forbids transparency; convert to PDF/A-2b instead")
         else:
             row("Transparency", INFO, "Transparency is allowed in this PDF/A part"
@@ -1121,7 +1122,7 @@ def preflight(path: str | os.PathLike, level: str, ctx: TaskContext | None = Non
         row("Fonts embedded", PASS if not unembedded else FAIL,
             f"All {len(fonts)} fonts are embedded" if not unembedded else
             f"Not embedded: {', '.join(unembedded[:10])}{'…' if len(unembedded) > 10 else ''}. PDF/A requires every "
-            "font to be embedded — re-create the PDF with embedded fonts (e.g. 'Save as PDF/A' in the authoring app).")
+            "font to be embedded - re-create the PDF with embedded fonts (e.g. 'Save as PDF/A' in the authoring app).")
 
         # --- device colour vs output intent ---------------------------------------------------------
         content_cmyk = content_rgb = 0
@@ -1164,7 +1165,7 @@ def preflight(path: str | os.PathLike, level: str, ctx: TaskContext | None = Non
             problems.append("Device RGB/CMYK colour used with a grayscale output intent")
         row("Device colour matches output intent", PASS if not problems else FAIL,
             "Consistent" if not problems else "; ".join(problems) +
-            " — needs a matching output intent profile (not available offline)")
+            " - needs a matching output intent profile (not available offline)")
     return rows
 
 
@@ -1173,22 +1174,22 @@ _SAFE_ARG = re.compile(r"^[A-Za-z0-9_:\\/\-. ]+$")
 
 
 def find_verapdf() -> str | None:
+    """Explicit setting first, then standard install folders. Never the current directory, the drive root
+    or another shared writable folder: a planted ``verapdf.bat`` next to a PDF must not run."""
+    from zerofigure.security.executables import first_trusted, trusted_which
     env = os.environ.get("ZEROFIGURE_VERAPDF")
-    if env and os.path.isfile(env):
+    if env and os.path.isabs(env) and os.path.isfile(env):
         return env
-    for name in ("verapdf", "verapdf.bat", "verapdf.cmd"):
-        p = shutil.which(name)
-        if p:
-            return p
     bases = [os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"), os.environ.get("LOCALAPPDATA"),
-             os.environ.get("USERPROFILE"), "C:\\"]
+             os.environ.get("USERPROFILE")]
+    cands = []
     for base in filter(None, bases):
         for sub in ("veraPDF", "verapdf", os.path.join("Programs", "veraPDF")):
-            for exe in ("verapdf.bat", "verapdf.cmd", "verapdf.exe"):
-                cand = os.path.join(base, sub, exe)
-                if os.path.isfile(cand):
-                    return cand
-    return None
+            for exe in ("verapdf.bat", "verapdf.cmd", "verapdf.exe", "verapdf"):
+                cands.append(os.path.join(base, sub, exe))
+    if sys.platform == "darwin":
+        cands += ["/opt/homebrew/bin/verapdf", "/usr/local/bin/verapdf", "/Applications/veraPDF/verapdf"]
+    return first_trusted(cands) or trusted_which("verapdf", "verapdf.bat", "verapdf.cmd")
 
 
 def parse_verapdf_report(text: str) -> dict:
@@ -1217,7 +1218,7 @@ def run_verapdf(exe: str, pdf_path: str, level: str, ctx: TaskContext) -> dict:
         return {"ran": False, "error": "the temporary path contains characters that cannot be passed safely"}
     args = [exe, "--flavour", level, "--format", "mrr", str(work)]
     try:
-        proc = subprocess.run(args, shell=False, capture_output=True, timeout=VERAPDF_TIMEOUT,
+        proc = subprocess.run(args, shell=False, capture_output=True, timeout=VERAPDF_TIMEOUT, cwd=os.path.dirname(str(work)),
                               stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         return {"ran": False, "error": f"veraPDF did not finish within {VERAPDF_TIMEOUT} s"}
@@ -1340,7 +1341,7 @@ def task_pdfa(params: dict, ctx: TaskContext) -> dict:
     if vinfo.get("ran"):
         result.add_check("veraPDF validation", PASS if compliant else WARN, claims)
     else:
-        result.add_check("ISO validator", SKIP, "veraPDF not found — compliance not independently validated"
+        result.add_check("ISO validator", SKIP, "veraPDF not found - compliance not independently validated"
                          if not vera_exe else "veraPDF could not be run")
     result.warnings.extend(conv.notes)
     result.details = {"preflight": rows, "validator": validator, "compliant": compliant, "claims": claims,

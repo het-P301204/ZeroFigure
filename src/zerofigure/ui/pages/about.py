@@ -62,6 +62,31 @@ def versions() -> list[tuple[str, str]]:
     return out
 
 
+LEGAL_DOCS = (("Privacy policy", "PRIVACY_POLICY.md"), ("Terms of use", "TERMS_OF_USE.md"),
+              ("Security", "SECURITY.md"), ("Licence (AGPL-3.0)", "LICENSE"),
+              ("Third-party notices", "THIRD_PARTY_NOTICES.md"), ("User guide", "USER_GUIDE.md"))
+
+
+def show_document(window: QWidget, title: str, filename: str) -> None:
+    """Show a bundled document inside the app (read-only, links are not followed: nothing goes online)."""
+    from PySide6.QtWidgets import QTextBrowser
+    from zerofigure.components.feedback import Modal
+    path = resource_root() / filename
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        text = f"{filename} could not be found in this installation."
+    view = QTextBrowser()
+    view.setOpenLinks(False)
+    view.setOpenExternalLinks(False)
+    view.setMinimumSize(640, 420)
+    if filename.lower().endswith(".md"):
+        view.setMarkdown(text)
+    else:
+        view.setPlainText(text)
+    Modal(window, title, view, buttons=[("Close", "primary", "accept")], width=720).open()
+
+
 class AboutPage(Page):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent, "About ZeroFigure", TAGLINE, "about", scroll=True)
@@ -72,53 +97,59 @@ class AboutPage(Page):
         tl = QVBoxLayout()
         tl.setSpacing(4)
         tl.addWidget(Text("ZeroFigure", "display", "text"))
-        tl.addWidget(Text(f"Version {__version__} · {TAGLINE}", "body", "text_2"))
+        tl.addWidget(Text(TAGLINE, "body", "text_2"))
         tl.addWidget(Text("A private, offline workspace for compressing, optimising and securing PDF documents.",
                           "body", "text_2", wrap=True))
+        tl.addSpacing(4)
+        from zerofigure.components.madeby import MadeBy
+        tl.addWidget(MadeBy("body_medium", "accent_fg"))
         hl.addLayout(tl, 1)
         hero.lay.addLayout(hl)
         self.body_layout.addWidget(hero)
-        row = QHBoxLayout()
-        row.setSpacing(16)
+        story = Card(padding=20)
+        story.lay.addWidget(Text("Why ZeroFigure exists", "card", "text"))
+        story.lay.addWidget(Text(
+            "I didn't feel safe uploading contracts, IDs and other private documents to online PDF tools just to "
+            "make them smaller. Most of those services keep a copy on someone else's server, want an account or a "
+            "subscription, and limit how much you can do. ZeroFigure does the same work entirely on your own "
+            "computer, so the document never leaves it. - Het", "body", "text_2", wrap=True))
+        self.body_layout.addWidget(story)
         priv = Card(padding=20)
         priv.lay.addWidget(Text("Privacy commitment", "card", "text"))
-        for line in ("All document processing happens on this computer.",
-                     "No accounts, subscriptions, advertisements or usage limits.",
-                     "No telemetry. Worker processes cannot open network connections.",
-                     "Originals are never overwritten; outputs are verified before saving.",
+        for line in ("All document processing happens on this computer. Nothing is uploaded.",
+                     "No accounts, subscriptions, advertisements, telemetry or usage limits.",
+                     "Documents are parsed in isolated worker processes that cannot open network connections.",
+                     "Originals are never overwritten; outputs are verified before they are saved.",
                      "Passwords are never written to disk, logs or history."):
             priv.lay.addWidget(Text("•  " + line, "body", "text_2", wrap=True))
-        priv.lay.addStretch(1)
-        row.addWidget(priv, 1)
-        comp = Card(padding=20)
-        comp.lay.addWidget(Text("Components", "card", "text"))
+        self.body_layout.addWidget(priv)
+        legal = Card(padding=20)
+        legal.lay.addWidget(Text("Legal", "card", "text"))
+        legal.lay.addWidget(Text(
+            "ZeroFigure is free software under the GNU Affero General Public License v3.0. It is provided as is, "
+            "without warranty. Read the documents below in the app; nothing is fetched from the internet.",
+            "body", "text_2", wrap=True))
+        brow = QHBoxLayout()
+        brow.setSpacing(6)
+        for label, fname in LEGAL_DOCS:
+            b = Button(label, "file", "ghost", small=True)
+            b.clicked.connect(lambda _=False, t=label, f=fname: show_document(self.window(), t, f))
+            brow.addWidget(b)
+        brow.addStretch(1)
+        legal.lay.addLayout(brow)
+        self.body_layout.addWidget(legal)
+        # version and component details are kept out of the way until asked for
+        from zerofigure.components.cards import ExpandablePanel
+        tech = ExpandablePanel("Technical details", subtitle="Version and bundled components")
         g = QGridLayout()
         g.setHorizontalSpacing(16)
         g.setVerticalSpacing(5)
         for i, (k, v) in enumerate(versions()):
             g.addWidget(Text(k, "small", "text_2"), i, 0)
             g.addWidget(Text(v, "small", "text", selectable=True, tabular=True), i, 1)
-        comp.lay.addLayout(g)
-        comp.lay.addStretch(1)
-        row.addWidget(comp, 1)
-        self.body_layout.addLayout(row)
-        lic = Card(padding=20)
-        lic.lay.addWidget(Text("Licences", "card", "text"))
-        lic.lay.addWidget(Text(
-            "ZeroFigure is free software licensed under the GNU Affero General Public License v3.0 (it builds on "
-            "MuPDF/PyMuPDF, which is AGPL-licensed). The complete source code is distributed with the application. "
-            "Third-party components and their licences — Qt/PySide6 (LGPL-3.0), QPDF (Apache-2.0), pikepdf (MPL-2.0), "
-            "pyHanko (MIT), Tesseract (Apache-2.0), NumPy and Pillow — are listed in THIRD_PARTY_NOTICES.", "body",
-            "text_2", wrap=True))
-        brow = QHBoxLayout()
-        for label, fname in (("Third-party notices", "THIRD_PARTY_NOTICES.md"), ("Licence", "LICENSE"),
-                             ("User guide", "USER_GUIDE.md")):
-            b = Button(label, "file", "ghost", small=True)
-            b.clicked.connect(lambda f=fname: open_path(str(resource_root() / f)))
-            brow.addWidget(b)
-        brow.addStretch(1)
-        lic.lay.addLayout(brow)
-        self.body_layout.addWidget(lic)
+        g.setColumnStretch(1, 1)
+        tech.body_lay.addLayout(g)
+        self.body_layout.addWidget(tech)
         self.body_layout.addStretch(1)
 
 

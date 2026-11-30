@@ -3,11 +3,11 @@
 Original vector animations that express what each operation does.  They are driven by the
 *real* backend state:
 
-* ``running(progress)`` — loops while the job runs; when real progress is known it shapes
+* ``running(progress)`` - loops while the job runs; when real progress is known it shapes
   the animation (e.g. the compression stack tightens as progress grows).
-* ``succeed()`` — plays the completion sequence. Only called after the backend reported a
+* ``succeed()`` - plays the completion sequence. Only called after the backend reported a
   validated success; never before.
-* ``fail()`` — restrained shake and error state.
+* ``fail()`` - restrained shake and error state.
 
 The shared :class:`~zerofigure.motion.engine.Ticker` drives frames only while animating, and
 reduced/minimal motion settings remove looping movement while keeping state feedback.
@@ -44,7 +44,7 @@ def doc_path(r: QRectF, fold: float | None = None, radius: float = 6.0) -> QPain
 
 
 def trim_pen(color: QColor, width: float, path: QPainterPath, amount: float) -> QPen:
-    """Pen that draws only the first ``amount`` (0..1) of ``path`` — path-drawing animation."""
+    """Pen that draws only the first ``amount`` (0..1) of ``path`` - path-drawing animation."""
     pen = QPen(color, width, Qt.PenStyle.CustomDashLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
     total = max(1.0, path.length() / width)
     pen.setDashPattern([max(0.001, total * max(0.0, min(1.0, amount))), total + 10])

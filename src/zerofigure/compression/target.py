@@ -1,8 +1,8 @@
 """Target-size search.
 
 Lossless optimisation runs first. If the target is still exceeded and lossy compression is
-allowed, a ladder of (dpi, JPEG quality) candidates — best quality first, never below the
-configured floors — is binary-searched (size is roughly monotonic along the ladder). The
+allowed, a ladder of (dpi, JPEG quality) candidates - best quality first, never below the
+configured floors - is binary-searched (size is roughly monotonic along the ladder). The
 highest-quality candidate that meets the target wins. Every candidate is actually built and
 measured, so a returned "met" result is always real.
 """
@@ -133,7 +133,7 @@ def search_target(base: str, target_bytes: int, base_settings: CompressionSettin
             non_image = max(0, floor.size - image_bytes(floor.path))
             if non_image >= target_bytes:
                 reason = (f"Text, fonts and vector content alone occupy about {human_size(non_image)}, more than "
-                          f"the {human_size(target_bytes)} target — even with images at the minimum permitted "
+                          f"the {human_size(target_bytes)} target - even with images at the minimum permitted "
                           "quality the target cannot be reached without removing content.")
             else:
                 reason = (f"Minimum quality limit reached ({ladder[-1].label()}): the smallest permitted result "

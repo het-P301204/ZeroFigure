@@ -1,6 +1,6 @@
 """ZeroFigure brand mark.
 
-Concept: a numeral zero ("figure") squeezed into a compact oval between two inward chevrons —
+Concept: a numeral zero ("figure") squeezed into a compact oval between two inward chevrons - 
 compression with precision, nothing removed.  Drawn on a 24-unit grid so it scales from the
 16 px window icon to the 256 px installer artwork.
 """

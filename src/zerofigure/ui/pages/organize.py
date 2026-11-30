@@ -1,6 +1,8 @@
 """Interactive page organiser: drag to reorder, rotate, delete, duplicate, insert, reverse, undo/redo."""
 from __future__ import annotations
 
+from zerofigure.app.performance import render_dpr
+
 import copy
 import itertools
 import os
@@ -102,7 +104,7 @@ class PageGrid(QWidget):
         if key in self.images:
             return
         self.images[key] = None  # type: ignore[assignment]
-        dpr = self.devicePixelRatioF() or 1.0
+        dpr = render_dpr(self)
         w = int(min(512, max(128, self.thumb_w * dpr)) // 64 * 64)
         ctx().renderer.request(ref["src"], ref["index"], w, lambda img, key=key: self._got(key, img),
                                ctx().password_for(ref["src"]))
@@ -561,7 +563,9 @@ class OrganizePage(Page):
     def save(self) -> None:
         if not self.src:
             return
-        out = ctx().output_path(self.src, "organize", out_dir=self.out_picker.resolve(self.src))
+        if not self.out_picker.prepare([self.src], kind="file", op="organize"):
+            return
+        out = self.out_picker.output_path(self.src, "organize")
         pages = [{"src": "" if p["src"] == self.src else p["src"], "index": p["index"], "rotate": p["rotate"],
                   "blank": p["blank"], "width": p["w"], "height": p["h"]} for p in self.grid.pages]
         params = {"input": self.src, "output": out, "pages": pages, "allow_signature_invalidation": True}

@@ -1,6 +1,6 @@
-"""ZeroFigure icon set — original 24×24 stroke icons drawn for this product.
+"""ZeroFigure icon set - original 24×24 stroke icons drawn for this product.
 
-Geometry rules: 24 px grid, 1.6 px stroke (scaled), round caps and joins, 2–2.5 px corner
+Geometry rules: 24 px grid, 1.6 px stroke (scaled), round caps and joins, 2-2.5 px corner
 radii, optical size ~17 px.  Icons are recoloured at render time (``{c}`` placeholder) and
 rendered via QtSvg at the device pixel ratio, so they stay crisp at every Windows scale.
 """

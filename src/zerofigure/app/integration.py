@@ -24,7 +24,8 @@ BASE = r"Software\Classes"
 def executable() -> str:
     if getattr(sys, "frozen", False):
         return sys.executable
-    return f'{sys.executable}" "-m" "zerofigure'
+    # -P: never put the current folder (the PDF's folder, for Explorer verbs) on the import path
+    return f'{sys.executable}" "-P" "-m" "zerofigure'
 
 
 def _cmd(flag: str) -> str:

@@ -19,7 +19,7 @@ def tesseract() -> None:
     if dst.exists():
         shutil.rmtree(dst)
     if not (TESS_SRC / "tesseract.exe").exists():
-        print("Tesseract not found — OCR will be unavailable in this build", file=sys.stderr)
+        print("Tesseract not found - OCR will be unavailable in this build", file=sys.stderr)
         return
     from tesseract_deps import closure
     (dst / "tessdata" / "configs").mkdir(parents=True)
@@ -52,18 +52,18 @@ def _write_version(filename: str, internal: str, original: str, description: str
     from zerofigure import TAGLINE, __version__
     parts = (__version__.split(".") + ["0", "0", "0"])[:4]
     tup = ", ".join(str(int(p)) for p in parts)
-    desc = description or f"ZeroFigure — {TAGLINE}"
+    desc = description or f"ZeroFigure - {TAGLINE}"
     text = f"""# UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(filevers=({tup}), prodvers=({tup}), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1,
                     subtype=0x0, date=(0, 0)),
   kids=[
     StringFileInfo([StringTable('040904B0', [
-      StringStruct('CompanyName', 'ZeroFigure'),
+      StringStruct('CompanyName', 'Het Patel'),
       StringStruct('FileDescription', '{desc}'),
       StringStruct('FileVersion', '{__version__}'),
       StringStruct('InternalName', '{internal}'),
-      StringStruct('LegalCopyright', 'ZeroFigure contributors. AGPL-3.0-or-later.'),
+      StringStruct('LegalCopyright', '(c) 2026 Het Patel. AGPL-3.0-or-later.'),
       StringStruct('OriginalFilename', '{original}'),
       StringStruct('ProductName', 'ZeroFigure'),
       StringStruct('ProductVersion', '{__version__}')])]),

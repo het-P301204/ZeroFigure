@@ -74,7 +74,7 @@ class StatusDelegate(QStyledItemDelegate):
 
 class BatchPage(Page):
     def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent, "Batch Compression", "Compress many PDFs or entire folders in parallel — every output "
+        super().__init__(parent, "Batch Compression", "Compress many PDFs or entire folders in parallel - every output "
                          "is verified individually.", "batch")
         self.rows: dict[str, int] = {}          # path -> row
         self.roots: dict[str, str] = {}         # path -> dropped root folder (for structure preservation)
@@ -366,13 +366,13 @@ class BatchPage(Page):
         self.run()
 
     def _output_for(self, path: str) -> str:
-        folder = self.out_picker.folder
+        folder = self.out_picker.effective_folder()
         if folder and self.preserve.isChecked() and path in self.roots:
             rel = os.path.relpath(os.path.dirname(path), self.roots[path])
             root_name = os.path.basename(self.roots[path].rstrip("\\/"))
             target_dir = os.path.normpath(os.path.join(folder, root_name, rel))
         else:
-            target_dir = folder or ctx().output_dir_for(path)
+            target_dir = folder or os.path.dirname(os.path.abspath(path))
         return str(derive_output_path(path, ctx().settings.suffix("compress"), out_dir=target_dir,
                                       pattern=ctx().settings.get("naming_pattern") or "{name}{suffix}"))
 
@@ -391,6 +391,8 @@ class BatchPage(Page):
         self._start(paths)
 
     def _start(self, paths: list[str]) -> None:
+        if not self.out_picker.prepare(paths, kind="folder", op="compress"):
+            return
         base = self.opts.params()
         outs = reserve_outputs([(p, self._output_for(p)) for p in paths])
         tasks = []
@@ -415,7 +417,7 @@ class BatchPage(Page):
             for c in (4, 5, 6):
                 self.table.item(r, c).setText("")
         ctx().settings.set("parallel_workers", self.workers.value())
-        self.job = ctx().jobs.submit(f"Batch compression — {len(tasks)} files", "batch", tasks,
+        self.job = ctx().jobs.submit(f"Batch compression - {len(tasks)} files", "batch", tasks,
                                      parallel=self.workers.value())
         self.job.taskChanged.connect(self._task_changed)
         self.job.changed.connect(self._job_changed)
@@ -461,7 +463,7 @@ class BatchPage(Page):
         frac = job.progress
         self.progress.set_value(frac)
         self.graphic.running(frac)
-        self.bar_title.setText(("Paused — " if job.paused else "") + f"Compressing {job.total} files")
+        self.bar_title.setText(("Paused - " if job.paused else "") + f"Compressing {job.total} files")
         eta = job.eta()
         ok = job.count("success", "warning")
         self.bar_sub.setText(f"{job.completed}/{job.total} done · {ok} succeeded · {job.count('failed')} failed · "
@@ -480,7 +482,7 @@ class BatchPage(Page):
         else:
             self.graphic.fail()
         self.progress.set_value(1.0)
-        self.bar_title.setText(f"Batch finished — {len(ok)} of {job.total} compressed")
+        self.bar_title.setText(f"Batch finished - {len(ok)} of {job.total} compressed")
         saved = f" · saved {human_size(insz - outsz)} ({percent_saved(insz, outsz):.1f}%)" if insz else ""
         self.bar_sub.setText(f"{job.count('kept_original')} already optimal · {job.count('failed')} failed · "
                              f"{job.count('cancelled')} cancelled · {human_duration(job.elapsed)}{saved}")

@@ -6,7 +6,7 @@ import math
 
 def human_size(n: int | float | None, precision: int = 1) -> str:
     if n is None:
-        return "—"
+        return "-"
     n = float(n)
     sign = "-" if n < 0 else ""
     n = abs(n)
@@ -42,7 +42,7 @@ def parse_size(text: str) -> int | None:
 
 def human_duration(seconds: float | None) -> str:
     if seconds is None:
-        return "—"
+        return "-"
     if seconds < 1:
         return f"{seconds * 1000:.0f} ms"
     if seconds < 60:
@@ -62,5 +62,5 @@ def percent_saved(original: int, new: int) -> float:
 
 def fmt_percent(v: float | None, digits: int = 1) -> str:
     if v is None:
-        return "—"
+        return "-"
     return f"{v:.{digits}f}%"

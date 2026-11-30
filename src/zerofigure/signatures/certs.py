@@ -182,7 +182,7 @@ def create_self_signed_p12(path, common_name: str, password: str, days: int = 36
     """Create a self-signed signing certificate + private key as a password-protected PKCS#12 file.
 
     Returns the :func:`load_p12_info` dictionary (including the final ``path``; an existing file is
-    never overwritten — a unique name is chosen instead).
+    never overwritten - a unique name is chosen instead).
     """
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization

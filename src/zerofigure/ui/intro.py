@@ -69,3 +69,6 @@ class IntroOverlay(QWidget):
         p.setPen(qcolor(pal.text_2))
         p.setFont(theme().font(Font.BODY))
         p.drawText(QRectF(0, c.y() + 60, self.width(), 22), Qt.AlignmentFlag.AlignCenter, TAGLINE)
+        from zerofigure.components.madeby import paint_made_by
+        paint_made_by(p, QRectF(0, c.y() + 86, self.width(), 18), qcolor(pal.text_3),
+                      theme().font(Font.CAPTION, Font.MEDIUM))

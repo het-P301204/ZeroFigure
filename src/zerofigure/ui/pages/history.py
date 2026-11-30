@@ -104,7 +104,7 @@ class HistoryPage(Page):
             tool = ALL.get(row["tool"]).label if row["tool"] in ALL else row["tool"]
             insz, outsz = row.get("input_size") or 0, row.get("output_size") or 0
             saved = f"{percent_saved(insz, outsz):.1f}%" if row["op"] == "compress" and insz and outsz else ""
-            vals = [when, tool, row.get("input_name") or "—", STATUS_TEXT.get(row["status"], row["status"]),
+            vals = [when, tool, row.get("input_name") or "-", STATUS_TEXT.get(row["status"], row["status"]),
                     human_size(insz) if insz else "", human_size(outsz) if outsz else "", saved,
                     human_duration(row.get("duration") or 0)]
             for c, v in enumerate(vals):

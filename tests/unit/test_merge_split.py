@@ -78,7 +78,7 @@ def make_shared_resources_pdf(path: Path, pages: int = 4) -> Path:
 
 
 def make_signed_like_pdf(path: Path, source: Path) -> Path:
-    """A PDF with a *signed* signature field (/FT /Sig with /V) — enough for the guard."""
+    """A PDF with a *signed* signature field (/FT /Sig with /V) - enough for the guard."""
     with pikepdf.open(source) as pdf:
         sig_v = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Sig, Filter=pikepdf.Name("/Adobe.PPKLite"),
                                                      Contents=pikepdf.String(b"\0" * 16)))

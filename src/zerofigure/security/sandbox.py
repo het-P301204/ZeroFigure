@@ -169,6 +169,28 @@ def block_network() -> None:
 
         cls.connect, cls.connect_ex, cls.sendto = connect, connect_ex, sendto
         socket.getaddrinfo, socket.gethostbyname = getaddrinfo, gethostbyname
+
+        # the remaining resolver entry points and datagram send variants
+        def _guard_name(orig):
+            def guarded(host, *a, **kw):
+                target = host[0] if isinstance(host, (tuple, list)) else host
+                if not _is_loopback(target):
+                    raise socket.gaierror(NETWORK_BLOCKED_MSG)
+                return orig(host, *a, **kw)
+            return guarded
+
+        for name in ("gethostbyname_ex", "gethostbyaddr", "getnameinfo"):
+            if hasattr(socket, name):
+                setattr(socket, name, _guard_name(getattr(socket, name)))
+        if hasattr(cls, "sendmsg"):
+            orig_sendmsg = cls.sendmsg
+
+            def sendmsg(self, buffers, ancdata=(), flags=0, address=None):
+                if self.family in (socket.AF_INET, socket.AF_INET6) and address is not None \
+                        and not _is_loopback(address):
+                    raise OSError(NETWORK_BLOCKED_MSG)
+                return orig_sendmsg(self, buffers, ancdata, flags, *((address,) if address is not None else ()))
+            cls.sendmsg = sendmsg
     except Exception:
         pass
     if sys.platform == "win32":

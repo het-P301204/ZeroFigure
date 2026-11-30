@@ -226,6 +226,52 @@ def test_redact_scan_review_apply(app_ctx, tmp_path):
     assert "ZeroFigure verifies" in text       # unrelated text is preserved
 
 
+def test_default_saves_next_to_original(app_ctx, tmp_path):
+    _app, _ctx, win = app_ctx
+    src = factory.make_image_pdf(tmp_path / "next.pdf", pages=1)
+    page = run_page(win, "compress", [str(src)], lambda p: (p.opts_mode.set_mode("balanced"),
+                                                             p.out_picker.set_mode("original")))
+    out = Path(page.job.tasks[0].result["outputs"][0]["path"])
+    assert out.parent == src.parent
+
+
+def test_save_anywhere_with_save_as(app_ctx, tmp_path, monkeypatch):
+    _app, _ctx, win = app_ctx
+    src = factory.make_image_pdf(tmp_path / "in.pdf", pages=1)
+    target = tmp_path / "somewhere else" / "My smaller copy.pdf"
+    target.parent.mkdir()
+    from PySide6.QtWidgets import QFileDialog
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(target), "")))
+
+    def cfg(p):
+        p.opts_mode.set_mode("balanced")
+        p.out_picker.set_mode("ask")
+    page = run_page(win, "compress", [str(src)], cfg)
+    r = page.job.tasks[0].result
+    assert r["status"] in ("success", "warning"), r["message"]
+    assert Path(r["outputs"][0]["path"]) == target and target.exists()
+    page.out_picker.set_mode("original")
+
+
+def test_save_as_cancel_starts_nothing(app_ctx, tmp_path, monkeypatch):
+    _app, _ctx, win = app_ctx
+    src = factory.make_text_pdf(tmp_path / "keep.pdf", pages=1)
+    from PySide6.QtWidgets import QFileDialog
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", "")))
+    win.navigate("protect")
+    page = win.host.pages["protect"]
+    page.reset()
+    page.accept_files([str(src)])
+    assert wait_for(lambda: page.info_for(str(src)), 30)
+    page.prot.user.setText("Abcd-1234")
+    page.prot.confirm.setText("Abcd-1234")
+    page.out_picker.set_mode("ask")
+    page.run()
+    assert page.job is None                      # cancelled Save As: no job, nothing written
+    assert not list(tmp_path.glob("keep_protected*.pdf"))
+    page.out_picker.set_mode("original")
+
+
 def test_theme_switch_and_motion_settings(app_ctx):
     _app, _ctx, win = app_ctx
     from zerofigure.themes.theme import theme

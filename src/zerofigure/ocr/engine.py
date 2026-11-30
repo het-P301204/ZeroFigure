@@ -3,9 +3,9 @@
 Pipeline per selected page
 
 1. skip the page if it already has text (``skip_text_pages``);
-2. render it with PyMuPDF at ``dpi`` (main thread — PyMuPDF is not thread-safe);
+2. render it with PyMuPDF at ``dpi`` (main thread - PyMuPDF is not thread-safe);
 3. in a worker thread: photometric preprocessing, deskew (projection profile), Tesseract TSV
-   recognition and — if the result looks poor and ``auto_rotate`` is on — orientation detection
+   recognition and - if the result looks poor and ``auto_rotate`` is on - orientation detection
    (OSD, ``--psm 0``) followed by a second recognition of the re-oriented image;
 4. back in the main thread every word box is mapped back to the ORIGINAL page coordinates
    (undoing deskew rotation, OSD rotation, render scale, the page's /Rotate and CropBox offset)
@@ -137,7 +137,7 @@ class TextLayer:
         """Create a layer page (unrotated page size) for ``lines`` mapped with ``m``.
 
         ``m`` maps OCR-image pixel coordinates to unrotated page coordinates (y down, origin at the
-        CropBox top-left — the PyMuPDF convention). Returns the layer page number.
+        CropBox top-left - the PyMuPDF convention). Returns the layer page number.
         """
         ops = content_for_lines(lines, m, height)
         if not ops:
@@ -380,6 +380,9 @@ def _check_pixels(page, dpi: int) -> None:
 
 
 def _worker_count(n_pages: int) -> int:
+    from zerofigure.app.performance import in_lite_worker
+    if in_lite_worker():
+        return 1          # Lite mode: one Tesseract at a time
     cpu = os.cpu_count() or 2
     return max(1, min(4, max(1, cpu // 2), n_pages))
 

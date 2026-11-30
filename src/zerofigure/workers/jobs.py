@@ -1,6 +1,6 @@
 """Centralised job queue for the UI.
 
-A *job* is a user-level operation (e.g. "Batch compression – 24 files") made of *tasks*
+A *job* is a user-level operation (e.g. "Batch compression - 24 files") made of *tasks*
 (one backend op each).  Tasks run in isolated :class:`WorkerProcess` instances; the manager
 handles scheduling, parallelism limits, pause/resume, cancellation, retry, progress
 aggregation and history recording.  All Qt signals are delivered on the GUI thread.
@@ -120,7 +120,7 @@ class Job(QObject):
         return (self.ended or time.monotonic()) - self.created
 
     def eta(self) -> float | None:
-        """Estimated remaining seconds — only when enough data exists to be meaningful."""
+        """Estimated remaining seconds - only when enough data exists to be meaningful."""
         p = self.progress
         el = self.elapsed
         if p is None or p < 0.08 or el < 2.0:
@@ -144,6 +144,21 @@ class Job(QObject):
         return [t.result for t in self.tasks if t.result]
 
 
+def _forget_secrets(params: Any, depth: int = 0) -> None:
+    """Blank every password-like value once a task is done, so it does not linger in memory all session."""
+    if depth > 4:
+        return
+    if isinstance(params, dict):
+        for k in list(params):
+            if "password" in str(k).lower() or str(k).lower() in ("passwords", "passphrase"):
+                params[k] = None
+            else:
+                _forget_secrets(params[k], depth + 1)
+    elif isinstance(params, list):
+        for v in params:
+            _forget_secrets(v, depth + 1)
+
+
 class _Bridge(QObject):
     event = Signal(object, object, str, object)   # job, task, kind, payload
     done = Signal(object, object, object)         # job, task, result
@@ -153,7 +168,9 @@ class _Slot:
     def __init__(self, manager: "JobManager", index: int):
         self.manager = manager
         self.index = index
-        self.worker = WorkerProcess(f"w{index}", temp_root=manager.temp_root, memory_limit=manager.memory_limit)
+        from zerofigure.app.performance import worker_env
+        self.worker = WorkerProcess(f"w{index}", temp_root=manager.temp_root, memory_limit=manager.memory_limit,
+                                    env=worker_env())
         self.current: tuple[Job, Task] | None = None
         self.thread = threading.Thread(target=self._loop, name=f"zf-slot-{index}", daemon=True)
         self.thread.start()
@@ -164,11 +181,16 @@ class _Slot:
             item = m._next_runnable(self)
             if item is None:
                 continue
-            job, task = item
-            self.current = (job, task)
+            job, task = item          # self.current was set under the scheduler lock
             try:
                 if job.paused:
                     self.worker.set_paused(True)
+                if job.cancelled:     # cancelled between scheduling and start: never run it
+                    result = {"op": task.op, "status": "cancelled", "message": "Cancelled by user.", "outputs": [],
+                              "warnings": [], "details": {}, "checks": []}
+                    self.current = None
+                    m._bridge.done.emit(job, task, result)
+                    continue
                 result = self.worker.execute(
                     task.id, task.op, task.params,
                     on_event=lambda kind, payload, j=job, t=task: m._bridge.event.emit(j, t, kind, payload),
@@ -208,13 +230,33 @@ class JobManager(QObject):
     # ------------------------------------------------------------------ configuration
     @property
     def max_workers(self) -> int:
+        from zerofigure.app.performance import is_lite
+        if is_lite():
+            return 1          # one PDF engine in memory at a time
         n = int(self.settings.get("parallel_workers", 2)) if self.settings else 2
         return max(1, min(n, os.cpu_count() or 4, 16))
 
     @property
     def memory_limit(self) -> int | None:
+        from zerofigure.app.performance import memory_cap
         mb = int(self.settings.get("worker_memory_limit_mb", 4096)) if self.settings else 4096
-        return mb * 1024 * 1024 if mb > 0 else None
+        return memory_cap(mb * 1024 * 1024 if mb > 0 else None)
+
+    def apply_lite(self) -> None:
+        """Lite mode changed: idle workers restart with the new environment and limits on their next task;
+        busy ones finish their current document first."""
+        from zerofigure.app.performance import worker_env
+        env, limit = worker_env(), self.memory_limit
+        with self._cv:            # no slot can claim a task while idle workers are being restarted
+            for s in self._slots:
+                s.worker.env = env
+                s.worker.memory_limit = limit
+                if s.current is None and not s.worker.busy:
+                    try:
+                        s.worker.stop()
+                    except Exception:
+                        pass
+            self._cv.notify_all()
 
     @property
     def timeout(self) -> float | None:
@@ -234,8 +276,10 @@ class JobManager(QObject):
                record_history: bool = True) -> Job:
         job = Job(self, title, tool, tasks, parallel, record_history)
         self.jobs.append(job)
-        if len(self.jobs) > 200:
-            self.jobs = [j for j in self.jobs if not j.is_finished][-50:] + [job]
+        if len(self.jobs) > 200:   # forget old finished jobs; never drop one that is still queued or running
+            finished = [j for j in self.jobs if j.is_finished]
+            keep = {id(j) for j in finished[-50:]}
+            self.jobs = [j for j in self.jobs if not j.is_finished or id(j) in keep]
         want = min(len(tasks), parallel or self.max_workers)
         busy = sum(1 for s in self._slots if s.current is not None)
         self._ensure_slots(busy + want)
@@ -271,6 +315,7 @@ class JobManager(QObject):
                             task.attempts += 1
                             task.progress = 0.0
                             task.stage = "Starting"
+                            slot.current = (job, task)   # visible to cancel_job before the lock is released
                             self._bridge.event.emit(job, task, "started", ())
                             return job, task
                 self._cv.wait(0.5)
@@ -296,6 +341,8 @@ class JobManager(QObject):
         task.result = result or {}
         task.status = (result or {}).get("status", "failed")
         task.finished = time.monotonic()
+        if task.status != "failed":   # failed tasks keep them for "Retry"; everything else forgets passwords
+            _forget_secrets(task.params)
         task.progress = 1.0
         task.stage = {"success": "Completed", "warning": "Completed with warnings", "failed": "Failed",
                       "kept_original": "Original kept", "cancelled": "Cancelled"}.get(task.status, task.status)

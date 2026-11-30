@@ -52,7 +52,8 @@ class AppContext:
 
     def output_dir_for(self, input_path: str) -> str:
         d = self.settings.get("output_dir") or ""
-        if d and os.path.isdir(d):
+        mode = self.settings.get("save_mode", "") or ("folder" if d else "original")
+        if mode == "folder" and d and os.path.isdir(d):
             return d
         return os.path.dirname(os.path.abspath(input_path))
 

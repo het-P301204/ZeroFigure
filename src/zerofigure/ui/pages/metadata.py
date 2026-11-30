@@ -61,7 +61,7 @@ class MetadataPage(ToolPage):
             item = QVBoxLayout()            # checkbox + its description, tightly grouped and indented
             item.setSpacing(1)
             cb = CheckBox(label, default)
-            cb.setToolTip(desc + (" — may change how the document behaves." if functional else ""))
+            cb.setToolTip(desc + (" - may change how the document behaves." if functional else ""))
             self.checks[key] = cb
             item.addWidget(cb)
             d = Text(desc + (" · may change how the document works" if functional else ""), "caption",
@@ -160,7 +160,7 @@ class MetadataPage(ToolPage):
     def make_tasks(self):
         files = self.files()
         remove = {k: cb.isChecked() for k, cb in self.checks.items()}
-        outs = reserve_outputs([(f, ctx().output_path(f, "metadata_clean", out_dir=self.out_picker.resolve(f))) for f in files])
+        outs = reserve_outputs([(f, self.out_picker.output_path(f, "metadata_clean")) for f in files])
         return [self.task("metadata_clean", {"input": f, "output": o, "remove": remove, **self.common_params(f)}, f)
                 for f, o in zip(files, outs)]
 

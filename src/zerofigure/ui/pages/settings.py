@@ -63,22 +63,29 @@ class SettingsPage(Page):
         L.addWidget(d)
         # ------------------------------------------------------------------ files
         f = SectionCard("Files & output", "Originals are never overwritten.", icon="folder")
+        modes = ["original", "folder", "ask"]
+        cur = s.get("save_mode", "") or ("folder" if s.get("output_dir") else "original")
+        self.save_mode = SegmentedControl(["Same folder as original", "A folder I choose", "Ask every time"],
+                                          small=True, current=modes.index(cur) if cur in modes else 0)
+        self.save_mode.changed.connect(self._save_mode_changed)
+        f.add(SettingRow("Where results are saved", "The default for every tool. Each tool's “Save to” control can "
+                         "change it for that screen.", self.save_mode))
         row = QHBoxLayout()
-        self.out_dir = LineEdit(s.get("output_dir", ""), "Same folder as the original")
+        self.out_dir = LineEdit(s.get("output_dir", ""), "No folder chosen")
         self.out_dir.setReadOnly(True)
         pick = Button("Choose…", "folder", "secondary")
         pick.clicked.connect(self._pick_out)
-        clr = Button("Reset", None, "ghost")
-        clr.clicked.connect(lambda: (s.set("output_dir", ""), self.out_dir.setText("")))
         row.addWidget(self.out_dir, 1)
         row.addWidget(pick)
-        row.addWidget(clr)
-        f.add(Field("Default output folder", QWidget()))
+        self.out_dir_field = Field("Folder for results", QWidget())
+        f.add(self.out_dir_field)
         f.add(layout=row)
+        self._out_row = (self.out_dir, pick)
+        self._save_mode_changed(self.save_mode.current(), store=False)
         self.pattern = LineEdit(s.get("naming_pattern", "{name}{suffix}"), "{name}{suffix}")
         self.pattern.editingFinished.connect(lambda: s.set("naming_pattern", self.pattern.text().strip() or "{name}{suffix}"))
         f.add(Field("File naming pattern", self.pattern, "{name} = original name, {suffix} = tool suffix below. "
-                    "Existing files are never replaced — a number is appended instead."))
+                    "Existing files are never replaced - a number is appended instead."))
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
@@ -97,10 +104,20 @@ class SettingsPage(Page):
         L.addWidget(f)
         # ------------------------------------------------------------------ performance
         p = SectionCard("Performance", "Documents are processed in isolated worker processes.", icon="cpu")
+        from zerofigure.app import performance
+        self.lite = Toggle(performance.is_lite())
+        self.lite.toggled.connect(self._lite_changed)
+        rec = " Recommended for this PC." if performance.is_low_end() else ""
+        p.add(SettingRow("Lite mode", "For older or low-power PCs: no animations, one document at a time, no "
+                         "background pre-loading and lighter previews. Every tool and every quality check stays the "
+                         f"same. {performance.describe()}{rec}", self.lite))
         cpu = os.cpu_count() or 4
         self.workers = SpinBox(1, max(1, cpu), int(s.get("parallel_workers", 2)))
         self.workers.valueChanged.connect(lambda v: s.set("parallel_workers", v))
-        p.add(SettingRow("Parallel workers", f"Up to {cpu} on this PC. More workers use more memory.", self.workers))
+        self.workers_row = SettingRow("Parallel workers", f"Up to {cpu} on this PC. More workers use more memory.",
+                                      self.workers)
+        p.add(self.workers_row)
+        self.workers.setEnabled(not performance.is_lite())
         self.mem = SpinBox(512, 65536, int(s.get("worker_memory_limit_mb", 4096)), suffix=" MB")
         self.mem.setSingleStep(512)
         self.mem.valueChanged.connect(lambda v: s.set("worker_memory_limit_mb", v))
@@ -139,22 +156,28 @@ class SettingsPage(Page):
         L.addWidget(o)
         self._refresh_langs()
         # ------------------------------------------------------------------ Windows
-        w = SectionCard("Windows integration", "Optional, per-user and fully reversible. No administrator rights needed.",
-                        icon="context-menu")
-        from zerofigure.app import integration
-        self.ctxmenu = Toggle(integration.context_menu_registered())
-        self.ctxmenu.toggled.connect(self._ctx_menu)
-        w.add(SettingRow("Explorer context menu", "Adds Compress / Protect / Open with ZeroFigure to PDF files.", self.ctxmenu))
-        self.openwith = Toggle(integration.open_with_registered())
-        self.openwith.toggled.connect(self._open_with)
-        w.add(SettingRow("Show in 'Open with'", "Makes ZeroFigure available for PDFs. Your default PDF app is not changed.",
-                         self.openwith))
-        dr = QHBoxLayout()
-        dflt = Button("Choose default PDF app…", "external", "ghost")
-        dflt.clicked.connect(integration.open_default_apps_settings)
-        dr.addWidget(dflt)
-        dr.addStretch(1)
-        w.add(layout=dr)
+        if os.name == "nt":
+            w = SectionCard("Windows integration", "Optional, per-user and fully reversible. No administrator rights "
+                            "needed.", icon="context-menu")
+            from zerofigure.app import integration
+            self.ctxmenu = Toggle(integration.context_menu_registered())
+            self.ctxmenu.toggled.connect(self._ctx_menu)
+            w.add(SettingRow("Explorer context menu", "Adds Compress / Protect / Open with ZeroFigure to PDF files.",
+                             self.ctxmenu))
+            self.openwith = Toggle(integration.open_with_registered())
+            self.openwith.toggled.connect(self._open_with)
+            w.add(SettingRow("Show in 'Open with'", "Makes ZeroFigure available for PDFs. Your default PDF app is not "
+                             "changed.", self.openwith))
+            dr = QHBoxLayout()
+            dflt = Button("Choose default PDF app…", "external", "ghost")
+            dflt.clicked.connect(integration.open_default_apps_settings)
+            dr.addWidget(dflt)
+            dr.addStretch(1)
+            w.add(layout=dr)
+        else:
+            # macOS: Finder "Open With" comes from the app bundle; Linux: from the .desktop file
+            w = SectionCard("Desktop integration", "ZeroFigure appears in the “Open With” menu for PDF files. "
+                            "Your default PDF app is not changed.", icon="context-menu")
         self.notif = Toggle(bool(s.get("notifications", True)))
         self.notif.toggled.connect(lambda v: s.set("notifications", v))
         w.add(SettingRow("Completion notifications", "Notify when a job finishes while ZeroFigure is in the background.",
@@ -205,12 +228,43 @@ class SettingsPage(Page):
         val = ["system", "full", "reduced", "minimal"][i]
         ctx().settings.set("motion", val)
         motion().configure(val)
+        if motion().lite and val != "minimal":
+            ctx().toast("Lite mode keeps animations off", "Turn Lite mode off under Performance to use this "
+                        "motion setting.", "info")
+
+    def _lite_changed(self, on: bool) -> None:
+        from zerofigure.app import performance
+        ctx().settings.set("lite_mode", bool(on))
+        performance.apply(on, ctx().jobs)
+        try:
+            ctx().renderer.cache_budget = (48 if on else 160) * 1024 * 1024
+        except Exception:
+            pass
+        self.workers.setEnabled(not on)
+        ctx().toast("Lite mode on" if on else "Lite mode off",
+                    "Animations are off and documents are processed one at a time." if on else
+                    "Animations and parallel processing are back.", "success")
 
     def _pick_out(self) -> None:
-        d = QFileDialog.getExistingDirectory(self.window(), "Default output folder")
+        d = QFileDialog.getExistingDirectory(self.window(), "Folder for results")
         if d:
             ctx().settings.set("output_dir", d)
             self.out_dir.setText(d)
+            if self.save_mode.current() != 1:
+                self.save_mode.set_current(1, emit=True)
+
+    def _save_mode_changed(self, i: int, store: bool = True) -> None:
+        mode = ["original", "folder", "ask"][i]
+        if mode == "folder" and not ctx().settings.get("output_dir"):
+            if store:
+                self._pick_out()
+            if not ctx().settings.get("output_dir"):
+                self.save_mode.set_current(0, animate=False)
+                mode = "original"
+        if store:
+            ctx().settings.set("save_mode", mode)
+        for w in (*self._out_row, self.out_dir_field):
+            w.setVisible(mode == "folder")
 
     def _pick_temp(self) -> None:
         d = QFileDialog.getExistingDirectory(self.window(), "Temporary files folder")

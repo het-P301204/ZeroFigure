@@ -31,7 +31,7 @@ def _norm_key(path: str) -> str:
 
 def _parse_entries(raw: Any, main_path: str) -> list[dict]:
     if not isinstance(raw, list) or not raw:
-        raise OperationError("The page list is empty — the result would have no pages.", code="invalid_input")
+        raise OperationError("The page list is empty - the result would have no pages.", code="invalid_input")
     main_key = _norm_key(main_path)
     entries = []
     for pos, e in enumerate(raw, start=1):

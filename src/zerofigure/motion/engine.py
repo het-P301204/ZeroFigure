@@ -4,14 +4,14 @@ All animation in ZeroFigure goes through this module so durations, easing and th
 motion preference (full / reduced / minimal / follow Windows) are applied consistently.
 
 Primitives
-* :class:`AnimatedFloat` — an interruptible animated scalar for custom-painted widgets
+* :class:`AnimatedFloat` - an interruptible animated scalar for custom-painted widgets
   (hover, press, focus, selection, expand ...). Retargeting mid-flight starts from the
   current value, so rapid interaction never jumps.
-* :class:`Spring` — critically-damped spring for travelling indicators (keeps velocity when
+* :class:`Spring` - critically-damped spring for travelling indicators (keeps velocity when
   retargeted).
-* :func:`animate` — property animation with automatic replacement of a running animation.
-* :func:`fade_in` / :func:`stagger_fade` — opacity reveals.
-* :class:`Ticker` — shared frame clock for motion graphics; only runs while something
+* :func:`animate` - property animation with automatic replacement of a running animation.
+* :func:`fade_in` / :func:`stagger_fade` - opacity reveals.
+* :class:`Ticker` - shared frame clock for motion graphics; only runs while something
   is animating and pauses while the window is minimised.
 """
 from __future__ import annotations
@@ -29,7 +29,29 @@ FULL, REDUCED, MINIMAL = "full", "reduced", "minimal"
 
 
 def windows_animations_enabled() -> bool:
-    """Reads Windows 'Show animations in Windows' (SPI_GETCLIENTAREAANIMATION)."""
+    """Reads Windows 'Show animations in Windows' (SPI_GETCLIENTAREAANIMATION), or macOS 'Reduce motion'."""
+    import sys
+    if sys.platform.startswith("linux"):
+        # GNOME / Cinnamon / Budgie expose this; other desktops (Xfce on Kali) default to animations on
+        import os
+        import subprocess
+        for exe in ("/usr/bin/gsettings", "/bin/gsettings"):
+            if os.path.isfile(exe):
+                try:
+                    out = subprocess.run([exe, "get", "org.gnome.desktop.interface", "enable-animations"],  # noqa: S603
+                                         capture_output=True, text=True, timeout=2).stdout.strip()
+                    return out != "false"
+                except Exception:
+                    return True
+        return True
+    if sys.platform == "darwin":
+        try:
+            import subprocess
+            out = subprocess.run(["/usr/bin/defaults", "read", "com.apple.universalaccess", "reduceMotion"],  # noqa: S603
+                                 capture_output=True, text=True, timeout=2).stdout.strip()
+            return out != "1"
+        except Exception:
+            return True
     try:
         import ctypes
         val = ctypes.c_int(1)
@@ -48,16 +70,24 @@ class MotionPrefs(QObject):
         super().__init__()
         self.setting = "system"
         self.level = FULL
+        self.lite = False
 
-    def configure(self, setting: str) -> None:
-        self.setting = setting or "system"
-        if self.setting == "system":
+    def configure(self, setting: str | None = None) -> None:
+        if setting is not None:
+            self.setting = setting or "system"
+        if self.lite:
+            self.level = MINIMAL          # Lite mode: no decorative animation on slow PCs
+        elif self.setting == "system":
             self.level = FULL if windows_animations_enabled() else REDUCED
         elif self.setting in (FULL, REDUCED, MINIMAL):
             self.level = self.setting
         else:
             self.level = FULL
         self.changed.emit()
+
+    def set_lite(self, on: bool) -> None:
+        self.lite = bool(on)
+        self.configure()
 
     @property
     def full(self) -> bool:
@@ -97,7 +127,7 @@ def ease(name: str = "out") -> QEasingCurve:
     }.get(name, QEasingCurve.Type.OutCubic)
     c = QEasingCurve(curve)
     if name == "soft_spring":
-        c.setOvershoot(0.9)  # subtle — no exaggerated bounce
+        c.setOvershoot(0.9)  # subtle - no exaggerated bounce
     return c
 
 

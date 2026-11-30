@@ -6,7 +6,7 @@ Pipeline (see docs/CONTRACTS.md):
 2. lossless structural pass (always first);
 3. image pass for lossy modes, or the target-size search;
 4. final serialisation into an :class:`AtomicOutput` temp file;
-5. QA verification (``verify_documents``) — any FAIL discards the output;
+5. QA verification (``verify_documents``) - any FAIL discards the output;
 6. optional protection (``zerofigure.encryption.protect.apply_protection``);
 7. commit.  If the result is not smaller than the input, nothing is written
    (status ``kept_original``).
@@ -158,7 +158,7 @@ def compress_file(params: dict, ctx: TaskContext) -> OperationResult:
         if note:
             warnings.append(note)
     if settings.show_warning:
-        warnings.append("Maximum compression visibly reduces image quality — check the result before sharing it.")
+        warnings.append("Maximum compression visibly reduces image quality - check the result before sharing it.")
 
     temps: list[str] = []
     stages: list[dict[str, Any]] = [{"name": "original", "size": in_size}]
@@ -254,7 +254,7 @@ def compress_file(params: dict, ctx: TaskContext) -> OperationResult:
             if fails:
                 result.status = FAILED
                 details["error_code"] = "verification_failed"
-                result.message = (f"Quality verification failed — {fails[0].name}: {fails[0].detail} "
+                result.message = (f"Quality verification failed - {fails[0].name}: {fails[0].detail} "
                                   "The output was discarded; the original file is unchanged.")
                 result.warnings = warnings
                 result.duration = round(time.perf_counter() - t0, 3)
@@ -295,7 +295,7 @@ def compress_file(params: dict, ctx: TaskContext) -> OperationResult:
                 result.message = f"{msg}; target {human_size(target_bytes)} met."
             else:
                 result.status = WARNING
-                result.message = f"{msg}; target {human_size(target_bytes)} not reached — {target_info['reason']}"
+                result.message = f"{msg}; target {human_size(target_bytes)} not reached - {target_info['reason']}"
         else:
             result.status = WARNING if caveats else SUCCESS
             result.message = msg + "."
@@ -325,7 +325,7 @@ def _kept_original(result: OperationResult, in_size: int, cand_size: int, protec
         tgt["met"] = in_size <= target_bytes
         if not tgt["met"] and not tgt.get("reason"):
             tgt["reason"] = "The document could not be made smaller."
-    msg = (f"No reduction possible — the original ({human_size(in_size)}) is already as small as this mode "
+    msg = (f"No reduction possible - the original ({human_size(in_size)}) is already as small as this mode "
            f"allows (best result {human_size(cand_size)}), so it was kept and no new file was written.")
     if protect and not result.details.get("encryption_preserved"):
         msg += " Use Protect PDF to encrypt the original."
@@ -340,7 +340,7 @@ def _kept_original(result: OperationResult, in_size: int, cand_size: int, protec
 def _preserve_protection(src: str, password: str | None) -> tuple[dict, str]:
     """Protection settings that reproduce the input's protection on the compressed copy.
 
-    * Permissions (print/copy/modify/...) are always carried over — compression never lifts
+    * Permissions (print/copy/modify/...) are always carried over - compression never lifts
       usage restrictions.
     * When the document needs a password to open, the copy opens with the same password.
     * The original owner password is reused when the user supplied it; otherwise a random owner

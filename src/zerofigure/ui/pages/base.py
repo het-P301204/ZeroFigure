@@ -1,7 +1,7 @@
 """Page scaffolding shared by every screen.
 
-* :class:`Page` — header (title, description) + content area.
-* :class:`ToolPage` — the standard tool workflow: *input → options → processing → verified
+* :class:`Page` - header (title, description) + content area.
+* :class:`ToolPage` - the standard tool workflow: *input → options → processing → verified
   result*, with password prompting for encrypted inputs, digital-signature warnings,
   output-folder selection and keyboard access.  Most tools subclass it and only implement
   ``build_options`` and ``make_tasks``.
@@ -105,37 +105,151 @@ class SectionCard(Card):
             self.lay.addLayout(layout)
 
 
+SAVE_ORIGINAL, SAVE_FOLDER, SAVE_ASK = "original", "folder", "ask"
+
+
+class _ClickText(Text):
+    def __init__(self, text: str, role: str, tone: str, on_click=None):
+        super().__init__(text, role, tone)
+        self._on_click = on_click
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mousePressEvent(self, e):
+        if self._on_click and e.button() == Qt.MouseButton.LeftButton:
+            self._on_click()
+        super().mousePressEvent(e)
+
+
 class OutputFolderPicker(QWidget):
+    """Where results are saved: next to the original (default), a chosen folder, or ask every time.
+
+    In *ask* mode :meth:`prepare` opens a Save As dialog (one output file) or a folder chooser (several
+    outputs) right before a job starts; cancelling it cancels the run. Originals are never overwritten:
+    if the chosen name already exists, a numbered name is used and shown in the result.
+    """
+
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
-        self.icon = IconButton("folder", "Choose output folder", self, size=30, icon_size=16)
-        self.icon.clicked.connect(self.choose)
+        self.icon = IconButton("folder", "Choose where results are saved", self, size=30, icon_size=16)
+        self.icon.clicked.connect(self._menu)
         lay.addWidget(self.icon)
-        self.label = Text("", "small", "text_2")
+        self.label = _ClickText("", "small", "text_2", on_click=self._menu)
         self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         lay.addWidget(self.label, 1)
-        self.reset_btn = IconButton("close", "Use the default location", self, size=26, icon_size=13)
-        self.reset_btn.clicked.connect(lambda: self.set_folder(""))
+        self.reset_btn = IconButton("close", "Save next to the original again", self, size=26, icon_size=13)
+        self.reset_btn.clicked.connect(lambda: self.set_mode(SAVE_ORIGINAL))
         lay.addWidget(self.reset_btn)
         self.folder = ""
-        self.set_folder(ctx().settings.get("output_dir") or "")
+        self._run_folder: str | None = None
+        self._run_file: str | None = None
+        s = ctx().settings
+        mode = s.get("save_mode", "") or (SAVE_FOLDER if s.get("output_dir") else SAVE_ORIGINAL)
+        self.mode = SAVE_ORIGINAL
+        self.folder = s.get("output_dir") or ""
+        self.set_mode(mode if mode in (SAVE_ORIGINAL, SAVE_FOLDER, SAVE_ASK) else SAVE_ORIGINAL)
+
+    # ------------------------------------------------------------------ choices
+    def _menu(self) -> None:
+        from PySide6.QtGui import QCursor
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        a1 = m.addAction("Same folder as the original (default)")
+        a2 = m.addAction("Choose a folder…")
+        a3 = m.addAction("Ask me where to save, every time")
+        for a, key in ((a1, SAVE_ORIGINAL), (a2, SAVE_FOLDER), (a3, SAVE_ASK)):
+            a.setCheckable(True)
+            a.setChecked(self.mode == key)
+        chosen = m.exec(QCursor.pos())
+        if chosen is a1:
+            self.set_mode(SAVE_ORIGINAL)
+        elif chosen is a2:
+            self.choose()
+        elif chosen is a3:
+            self.set_mode(SAVE_ASK)
 
     def choose(self) -> None:
-        d = QFileDialog.getExistingDirectory(self.window(), "Choose output folder", self.folder or os.path.expanduser("~"))
+        d = QFileDialog.getExistingDirectory(self.window(), "Choose where results are saved",
+                                             self.folder or os.path.expanduser("~"))
         if d:
-            self.set_folder(d)
+            self.folder = d
+            self.set_mode(SAVE_FOLDER)
 
-    def set_folder(self, d: str) -> None:
+    def set_folder(self, d: str) -> None:          # kept for callers that set a folder directly
         self.folder = d if d and os.path.isdir(d) else ""
-        self.label.setText(f"Save to: {self.folder}" if self.folder else "Save to: same folder as the original")
-        self.label.setToolTip(self.folder or "Outputs are saved next to each original file")
-        self.reset_btn.setVisible(bool(self.folder))
+        self.set_mode(SAVE_FOLDER if self.folder else SAVE_ORIGINAL)
+
+    def set_mode(self, mode: str) -> None:
+        if mode == SAVE_FOLDER and not (self.folder and os.path.isdir(self.folder)):
+            mode = SAVE_ORIGINAL
+        self.mode = mode
+        text = {SAVE_ORIGINAL: "Save to: same folder as the original",
+                SAVE_FOLDER: f"Save to: {self.folder}",
+                SAVE_ASK: "Save to: ask me each time"}[mode]
+        tip = {SAVE_ORIGINAL: "Results are saved next to each original file. Click to change.",
+               SAVE_FOLDER: f"Results are saved in {self.folder}. Click to change.",
+               SAVE_ASK: "You choose the file name and folder before each run. Click to change."}[mode]
+        self.label.setText(text)
+        self.label.setToolTip(tip)
+        self.icon.setToolTip(tip)
+        self.reset_btn.setVisible(mode != SAVE_ORIGINAL)
+
+    # ------------------------------------------------------------------ per run
+    def prepare(self, files: list[str], *, kind: str = "file", op: str = "compress", ext: str = ".pdf",
+                proposed: str | None = None) -> bool:
+        """Call right before building tasks. Returns False when the user cancelled the dialog."""
+        self._run_folder = None
+        self._run_file = None
+        if self.mode != SAVE_ASK or not files:
+            return True
+        first = files[0]
+        start_dir = os.path.dirname(os.path.abspath(first))
+        if kind == "file" and (len(files) == 1 or proposed):
+            suggestion = proposed or ctx().output_path(first, op, ext=ext, out_dir=start_dir)
+            filt = {".pdf": "PDF document (*.pdf)", ".txt": "Text file (*.txt)"}.get(ext, f"*{ext}")
+            path, _ = QFileDialog.getSaveFileName(self.window(), "Save as", suggestion, filt,
+                                                  options=QFileDialog.Option.DontConfirmOverwrite)
+            if not path:
+                return False
+            if not path.lower().endswith(ext):
+                path += ext
+            from zerofigure.security.paths import same_file
+            if any(same_file(path, f) for f in files):
+                ctx().toast("Choose a different name", "ZeroFigure never overwrites the original file.", "warning")
+                return False
+            self._run_file = path
+            self._run_folder = os.path.dirname(path)
+        else:
+            d = QFileDialog.getExistingDirectory(self.window(), "Choose where to save the results", start_dir)
+            if not d:
+                return False
+            self._run_folder = d
+        return True
 
     def resolve(self, input_path: str) -> str:
-        return self.folder or ctx().output_dir_for(input_path)
+        if self._run_folder:
+            return self._run_folder
+        if self.mode == SAVE_FOLDER and self.folder:
+            return self.folder
+        return os.path.dirname(os.path.abspath(input_path))
+
+    def effective_folder(self) -> str:
+        """The single chosen folder for this run, or '' when saving next to each original."""
+        return self._run_folder or (self.folder if self.mode == SAVE_FOLDER else "")
+
+    def output_path(self, input_path: str, op: str, ext: str = ".pdf") -> str:
+        if self._run_file:
+            return self._run_file
+        return ctx().output_path(input_path, op, ext=ext, out_dir=self.resolve(input_path))
+
+    def named_output(self, input_path: str, name: str) -> str:
+        """Output for tools that name the result themselves (merge, images → PDF)."""
+        from zerofigure.security.paths import unique_path
+        if self._run_file:
+            return self._run_file
+        return str(unique_path(os.path.join(self.resolve(input_path), name)))
 
 
 class ToolPage(Page):
@@ -150,6 +264,7 @@ class ToolPage(Page):
     run_icon = "arrow-right"
     headline_ok = "Done"
     single_column = False
+    save_kind = "file"        # "folder" for tools that produce several files per input
     embedded = False          # True when hosted inside another page (no header, no outer margins)
 
     def __init__(self, parent: QWidget | None = None):
@@ -180,7 +295,7 @@ class ToolPage(Page):
         self.sig_alert = InlineAlert("Digitally signed document",
                                      "Modifying it will invalidate existing signatures. ZeroFigure never does this silently.",
                                      "warning", self.input_card)
-        self.sig_allow = CheckBox("I understand — allow invalidating signatures", parent=self.input_card)
+        self.sig_allow = CheckBox("I understand - allow invalidating signatures", parent=self.input_card)
         self.sig_alert.setVisible(False)
         self.sig_allow.setVisible(False)
         self.input_card.lay.addWidget(self.sig_alert)
@@ -234,7 +349,7 @@ class ToolPage(Page):
 
     def job_title(self) -> str:
         n = len(self.files())
-        return self.item.label + (f" — {n} files" if n > 1 else "")
+        return self.item.label + (f" - {n} files" if n > 1 else "")
 
     def validate(self) -> str | None:
         """Return an error message to block running, or None."""
@@ -362,10 +477,18 @@ class ToolPage(Page):
         if err:
             ctx().toast("Check the options", err, "warning")
             return
+        kind, ext, proposed = self.save_spec()
+        if not self.out_picker.prepare(self.files(), kind=kind, op=self.key, ext=ext, proposed=proposed):
+            return                                    # the user cancelled "Save as"
         tasks = self.make_tasks()
         if not tasks:
             return
         self.start_job(tasks)
+
+    def save_spec(self) -> tuple[str, str, str | None]:
+        """(kind, extension, proposed path) for "ask where to save": kind 'file' = one output per input,
+        'folder' = the tool writes several files."""
+        return self.save_kind, ".pdf", None
 
     def start_job(self, tasks: list[Task], title: str | None = None) -> None:
         job = ctx().jobs.submit(title or self.job_title(), self.key, tasks)

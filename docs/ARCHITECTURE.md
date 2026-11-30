@@ -35,7 +35,7 @@ Business logic (UI-independent)                compression/ validation/ pdf_tool
 5. Verification (`validation/verify.py`): structure, page count/sizes, per-page text, images (pixel digests
    in lossless mode), links, bookmarks, annotations, forms, fonts, tags, rendered SSIM at one or two
    resolutions. Any failure discards the output. Results larger than the input keep the original.
-6. Optional protection (AES-256) — encrypted inputs keep their encryption and permissions.
+6. Optional protection (AES-256) - encrypted inputs keep their encryption and permissions.
 
 ## Design system and motion
 

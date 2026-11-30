@@ -40,6 +40,8 @@ class Database:
         with self._lock:
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA synchronous=NORMAL")
+            # Deleted history rows (file names, folders) are overwritten on disk, not just unlinked.
+            self._conn.execute("PRAGMA secure_delete=ON")
             self._conn.executescript(SCHEMA)
 
     def execute(self, sql: str, args: tuple = ()) -> sqlite3.Cursor:
@@ -59,6 +61,7 @@ class Database:
         with self._lock:
             try:
                 self._conn.execute("VACUUM")
+                self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")   # old pages must not linger in the WAL
             except sqlite3.Error:
                 pass
 

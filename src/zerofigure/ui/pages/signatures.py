@@ -154,7 +154,7 @@ class SignTool(ToolPage):
         pos = self.pos.currentData()
         x0 = {"br": pw_ - m - bw, "bl": m, "tr": pw_ - m - bw, "tl": m, "bc": (pw_ - bw) / 2}[pos]
         y0 = {"br": ph - m - bh, "bl": ph - m - bh, "tr": m, "tl": m, "bc": ph - m - bh}[pos]
-        out = ctx().output_path(f, "sign", out_dir=self.out_picker.resolve(f))
+        out = self.out_picker.output_path(f, "sign")
         params = {"input": f, "output": out, "p12_path": self.cert.text(), "p12_password": self.cert_pw.text(),
                   "field_name": self.field.text().strip() or "Signature1", "reason": self.reason.text(),
                   "location": self.location.text(), "contact": self.contact.text(),
@@ -263,12 +263,12 @@ class VerifyTool(QWidget):
         g.setVerticalSpacing(4)
         cert = s.get("certificate") or {}
         cov = {"entire_file": "Entire file", "entire_revision": "Entire revision (later changes exist)",
-               "partial": "Partial"}.get(s.get("coverage"), s.get("coverage") or "—")
+               "partial": "Partial"}.get(s.get("coverage"), s.get("coverage") or "-")
         rows = [("Coverage", cov), ("Modified after signing", "Yes" if s.get("modified_after") else "No"),
-                ("Reason", s.get("reason") or "—"), ("Location", s.get("location") or "—"),
-                ("Subject", cert.get("subject", "—")), ("Issuer", cert.get("issuer", "—")),
+                ("Reason", s.get("reason") or "-"), ("Location", s.get("location") or "-"),
+                ("Subject", cert.get("subject", "-")), ("Issuer", cert.get("issuer", "-")),
                 ("Valid", f"{cert.get('not_before', '?')} → {cert.get('not_after', '?')}"),
-                ("Serial", str(cert.get("serial", "—"))), ("SHA-256", cert.get("sha256", "—")),
+                ("Serial", str(cert.get("serial", "-"))), ("SHA-256", cert.get("sha256", "-")),
                 ("Self-signed", "Yes" if cert.get("self_signed") else "No")]
         for i, (k, v) in enumerate(rows):
             g.addWidget(Text(k, "caption", "text_3"), i, 0, Qt.AlignmentFlag.AlignTop)
@@ -282,7 +282,7 @@ class VerifyTool(QWidget):
 
 class SignaturesPage(Page):
     def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent, "Digital Signatures", "Sign with a certificate and verify signatures — offline.",
+        super().__init__(parent, "Digital Signatures", "Sign with a certificate and verify signatures - offline.",
                          "signature")
         self.tabs = Tabs()
         self.sign = SignTool()

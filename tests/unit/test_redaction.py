@@ -270,7 +270,7 @@ def test_redact_manual_area_blanks_image_pixels(image_pdf, out_dir):
     x0, y0 = px(area[0] + 2, area[1] + 2)
     x1, y1 = px(area[2] - 2, area[3] - 2)
     inside = a[y0:y1, x0:x1]
-    assert inside.std() < 1.0  # uniform (blanked) — the photo detail is gone
+    assert inside.std() < 1.0  # uniform (blanked) - the photo detail is gone
     assert b[y0:y1, x0:x1].std() > 10  # ... and it was detailed before
     # pixels well outside the area are untouched
     ox0, oy0 = px(50, 110)

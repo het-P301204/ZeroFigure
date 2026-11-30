@@ -1,5 +1,7 @@
-"""Watermark, page numbers, headers & footers — with a live preview rendered in the isolated worker."""
+"""Watermark, page numbers, headers & footers - with a live preview rendered in the isolated worker."""
 from __future__ import annotations
+
+from zerofigure.app.performance import render_dpr
 
 import os
 
@@ -389,7 +391,7 @@ class WatermarkPage(ToolPage):
         seq = self._seq
         self.preview.canvas.busy = True
         self.preview.canvas.update()
-        dpr = self.devicePixelRatioF() or 1.0
+        dpr = render_dpr(self)
         params = {"input": f, "page": self.preview_page, "wm": self.wm_params(),
                   "width_px": int(min(1400, max(400, self.preview.canvas.width() * dpr)))}
         pw = ctx().password_for(f)
@@ -415,5 +417,5 @@ class WatermarkPage(ToolPage):
     def make_tasks(self):
         files = self.files()
         wm = self.wm_params()
-        outs = reserve_outputs([(f, ctx().output_path(f, "watermark", out_dir=self.out_picker.resolve(f))) for f in files])
+        outs = reserve_outputs([(f, self.out_picker.output_path(f, "watermark")) for f in files])
         return [self.task("watermark", dict(wm, input=f, output=o, **self.common_params(f)), f) for f, o in zip(files, outs)]

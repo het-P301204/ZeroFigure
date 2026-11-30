@@ -94,8 +94,8 @@ class ComparePage(Page):
         actions.addWidget(self.run_btn)
         self.body_layout.addLayout(actions)
         from zerofigure.components.feedback import EmptyState
-        self.placeholder = EmptyState("Choose two documents", "Drop a PDF into A and B — for example an original and "
-                                      "its compressed copy — then press Compare.", "search")
+        self.placeholder = EmptyState("Choose two documents", "Drop a PDF into A and B - for example an original and "
+                                      "its compressed copy - then press Compare.", "search")
         self.body_layout.addWidget(self.placeholder, 1)
         self.summary = Card(padding=16)
         sl = QHBoxLayout()
@@ -188,11 +188,22 @@ class ComparePage(Page):
     def run(self) -> None:
         if not (self.a.path and self.b.path):
             return
-        from zerofigure.app.paths import default_temp_root
         if self.diff_dir and os.path.isdir(self.diff_dir):
             shutil.rmtree(self.diff_dir, ignore_errors=True)
-        self.diff_dir = str(default_temp_root() / f"zf-compare-{uuid.uuid4().hex[:8]}")
+        # page-difference images show document content: keep them in the configured temp folder
+        # and delete them when the app quits
+        root = getattr(ctx().jobs, "temp_root", None)
+        if not root:
+            from zerofigure.app.paths import default_temp_root
+            root = str(default_temp_root())
+        self.diff_dir = os.path.join(root, f"zf-compare-{uuid.uuid4().hex[:8]}")
         os.makedirs(self.diff_dir, exist_ok=True)
+        if not getattr(self, "_cleanup_hooked", False):
+            from PySide6.QtWidgets import QApplication
+            app = QApplication.instance()
+            if app is not None:
+                app.aboutToQuit.connect(lambda: self.diff_dir and shutil.rmtree(self.diff_dir, ignore_errors=True))
+                self._cleanup_hooked = True
         params = {"a": self.a.path, "b": self.b.path, "dpi": 72, "max_pages": 50, "diff_dir": self.diff_dir}
         for k, p in (("password_a", self.a.path), ("password_b", self.b.path)):
             pw = ctx().password_for(p)
