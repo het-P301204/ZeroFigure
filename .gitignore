@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# Build outputs (reproducible with scripts/build.ps1; release binaries are published as release assets)
+build/
+dist/
+
+# Local runtime data
+*.log

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="256" height="256">
+  <rect x="0.75" y="0.75" width="22.5" height="22.5" rx="6" fill="#121519" stroke="#2A3038" stroke-width="0.5"/>
+  <ellipse cx="12" cy="12" rx="6.4" ry="3.8" fill="none" stroke="#6DE2A5" stroke-width="2.4"
+           stroke-dasharray="34" stroke-dashoffset="34" stroke-linecap="round">
+    <animate attributeName="stroke-dashoffset" from="34" to="0" dur="0.7s" begin="0.1s" fill="freeze"
+             calcMode="spline" keySplines="0.2 0.8 0.2 1" keyTimes="0;1"/>
+  </ellipse>
+  <g fill="none" stroke="#6DE2A5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0">
+    <path d="M9.6 1.6L12 3.3l2.4-1.7M9.6 22.4L12 20.7l2.4 1.7">
+      <animate attributeName="d" from="M9.6 1.6L12 3.3l2.4-1.7M9.6 22.4L12 20.7l2.4 1.7"
+               to="M9.6 3.6L12 5.3l2.4-1.7M9.6 20.4L12 18.7l2.4 1.7" dur="0.5s" begin="0.35s" fill="freeze"/>
+    </path>
+    <animate attributeName="opacity" from="0" to="0.85" dur="0.4s" begin="0.35s" fill="freeze"/>
+  </g>
+</svg>
