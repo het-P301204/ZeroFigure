@@ -8,7 +8,8 @@ and verified before it is saved.
 
 ## Getting started
 
-1. Install with **ZeroFigure_Setup.exe** (no administrator rights needed), or unzip
+1. Install with **installer\ZeroFigure_Setup.exe** (no administrator rights needed; press *Install* for the
+   defaults or *Customize* to choose the folder, a desktop shortcut and Explorer integration), or unzip
    **ZeroFigure_Portable.zip** anywhere and run `ZeroFigure.exe`. The portable edition keeps all settings
    in its own `data` folder. The single-file **ZeroFigure.exe** runs without installation.
 2. Drop PDFs onto the window (or the Dashboard drop area). One file opens **Compress PDF**, several files

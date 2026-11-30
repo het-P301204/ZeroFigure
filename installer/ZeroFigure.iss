@@ -31,8 +31,10 @@ SetupIconFile=..\assets\branding\zerofigure.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 LicenseFile=..\LICENSE
-OutputDir=..\dist
-OutputBaseFilename=ZeroFigure_Setup
+; This package is the install/uninstall engine. It is embedded in the animated front-end
+; (installer\setup_ui) which ships as dist\installer\ZeroFigure_Setup.exe and runs this silently.
+OutputDir=..\build\installer_core
+OutputBaseFilename=ZeroFigure_core_setup
 Compression=lzma2/max
 SolidCompression=yes
 LZMAUseSeparateProcess=yes

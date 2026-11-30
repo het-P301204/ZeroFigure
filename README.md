@@ -25,7 +25,7 @@ See **USER_GUIDE.md** for usage, **TEST_RESULTS.md** for verification results an
 
 | File | Description |
 |---|---|
-| `dist/ZeroFigure_Setup.exe` | Per-user installer (no admin rights), Start-menu entry, optional Explorer integration, clean uninstall |
+| `dist/installer/ZeroFigure_Setup.exe` | Animated per-user installer (no admin rights): brand intro, optional Customize step, live progress, Start-menu entry, optional Explorer integration, clean uninstall from Settings → Apps |
 | `dist/ZeroFigure_Portable.zip` | Unzip and run; settings are kept in the `data` folder beside the executable |
 | `dist/ZeroFigure.exe` | Single-file executable |
 
@@ -58,7 +58,11 @@ src/zerofigure/
   ocr/          Tesseract integration                 security/   paths, sandbox, redact, metadata, secrets
   workers/      task types, isolated worker processes, job manager, render service
   storage/      SQLite settings and history
-assets/ tests/ installer/ scripts/ licenses/ docs/
+installer/
+  ZeroFigure.iss         Inno Setup core package (install/uninstall engine, embedded as payload)
+  setup_ui/              animated setup front-end built on the ZeroFigure design system
+  ZeroFigureSetup.spec   builds dist/installer/ZeroFigure_Setup.exe
+assets/ tests/ scripts/ licenses/ docs/
 ```
 
 Licence: AGPL-3.0-or-later (see LICENSE and THIRD_PARTY_NOTICES.md).

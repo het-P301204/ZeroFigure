@@ -5,7 +5,7 @@ All numbers below were measured on the development machine (Windows 11 Home 10.0
 
 ## Automated test suite
 
-`.\.venv\Scripts\python.exe -m pytest` — **403 passed, 0 failed, 0 skipped** (19 test files, ≈2 min 40 s).
+`.\.venv\Scripts\python.exe -m pytest` — **404 passed, 0 failed, 0 skipped** (20 test files, ≈2 min 30 s).
 
 | Area | Tests | What is covered |
 |---|---|---|
@@ -49,7 +49,8 @@ verify signature) in real isolated worker processes of the packaged executable.
 | `dist\ZeroFigure\ZeroFigure.exe` (one-folder build, 385 MB on disk) | — | self-test 13/13 passed (3.5 s) |
 | `dist\ZeroFigure.exe` (single file) | 169.0 MB | self-test 13/13 passed (3.7 s); GUI launches (≈4.5 s cold start incl. self-extraction) |
 | `dist\ZeroFigure_Portable.zip` | 169.0 MB | extracted and self-tested 13/13; settings/logs created in `data\` beside the exe (portable mode) |
-| `dist\ZeroFigure_Setup.exe` | 127.3 MB | silent per-user install (no admin) → files, Start-menu shortcut, optional context-menu / "Open with" entries created, default PDF app untouched (remained Microsoft Edge) → installed app self-test 13/13 → silent uninstall removed the files, shortcut, registry entries and uninstall entry |
+| `dist\installer\ZeroFigure_Setup.exe` (animated front-end + embedded Inno Setup engine) | ≈156 MB | every screen captured and reviewed (welcome incl. mid logo-formation frame, customize, installing, done incl. mid-burst frame, error); frozen setup starts in ≈2 s; real install ≈16 s with **live** per-file progress (log sampled during install: 0 → 292 → 624 → 1,254 of 1,252 expected files); fresh install → Start-menu shortcut + uninstall entry (version 1.0.0) → installed app self-test 13/13 → reinstall over an existing install succeeds → uninstall removes files, shortcut, uninstall entry and context-menu keys |
+| Inno Setup core package (embedded engine) | 127.3 MB | silent per-user install (no admin); optional context-menu / "Open with" tasks; default PDF app untouched (remained Microsoft Edge); clean uninstall |
 
 Frozen GUI screenshots (one-folder and single-file builds) confirmed fonts, icons, assets and the
 bundled Tesseract resolve from the packaged layout.
@@ -80,6 +81,11 @@ columns (Inspector, History, Batch); title-only settings rows misaligned; empty 
 labels (signatures, password strength); spin-box text indent; processing-screen Cancel button styling;
 verification header weight; batch status bar alignment. Not changed (low): truncated Quick-access
 subtitles, organiser grid alignment at 150 %, single-word last lines in some empty states.
+
+Reviewing the installer's animation frames exposed a shared-colour bug: code that faded a colour changed the
+cached palette object itself (the setup's particle burst erased the accent colour; in the app, dialog and
+command-palette dimming faded further on every repaint). Colour tokens are now returned as copies, with a
+regression test (`tests/unit/test_theme_colors.py`).
 
 ## Known limitations
 

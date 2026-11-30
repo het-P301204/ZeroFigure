@@ -39,11 +39,15 @@ if (-not $SkipOnefile) {
 }
 
 if (-not $SkipInstaller) {
-  Step 'Installer'
+  Step 'Installer engine (Inno Setup core package)'
   $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
             "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
   if (-not $iscc) { throw 'Inno Setup 6 (ISCC.exe) not found' }
   & $iscc /Qp installer\ZeroFigure.iss; Check 'Inno Setup'
+  Step 'Animated setup front-end -> dist\installer'
+  & $py installer\setup_ui\make_manifest.py; Check 'setup manifest'
+  & $py -m PyInstaller installer\ZeroFigureSetup.spec --noconfirm --clean --workpath build\pyi-setup --distpath dist\installer; Check 'setup front-end'
+  Remove-Item dist\ZeroFigure_Setup.exe -ErrorAction SilentlyContinue   # the installer now lives in dist\installer
 }
 
 Step 'Self-tests of packaged executables'
@@ -57,4 +61,5 @@ foreach ($exe in $targets) {
 }
 
 Step 'Artifacts'
-Get-ChildItem dist -File | ForEach-Object { '{0,-28} {1,8:N1} MB' -f $_.Name, ($_.Length / 1MB) }
+Get-ChildItem dist -File -Recurse -Depth 1 | Where-Object { $_.DirectoryName -notlike '*\dist\ZeroFigure*' } |
+  ForEach-Object { '{0,-40} {1,8:N1} MB' -f ($_.FullName.Substring((Resolve-Path dist).Path.Length + 1)), ($_.Length / 1MB) }

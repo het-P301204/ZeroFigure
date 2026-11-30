@@ -17,8 +17,14 @@ from zerofigure.themes.tokens import DARK, LIGHT, Font, Palette, Radius
 _RGBA = re.compile(r"rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)")
 
 
-@lru_cache(maxsize=512)
 def qcolor(value: str) -> QColor:
+    """Parse a colour token. Returns a fresh QColor every time: callers may freely modify it
+    (e.g. setAlphaF) without corrupting the shared, cached palette colour."""
+    return QColor(_parse_color(value))
+
+
+@lru_cache(maxsize=512)
+def _parse_color(value: str) -> QColor:
     m = _RGBA.match(value.strip())
     if m:
         r, g, b = (int(float(x)) for x in m.groups()[:3])
