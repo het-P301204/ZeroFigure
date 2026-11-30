@@ -12,6 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 import pymupdf
 
+from zerofigure.utils.fonts import pil_font
+
 LOREM = ("ZeroFigure verifies that compressed documents keep their substance. "
          "The quick brown fox jumps over the lazy dog. 0123456789. "
          "Contact: jane.doe@example.com, phone +1 (555) 123-4567. ")
@@ -129,10 +131,7 @@ def make_scanned_pdf(path: Path, pages: int = 1, *, text: str = "INVOICE 2026 TO
     for i in range(pages):
         img = Image.new("L", (1700, 2200), 255)
         d = ImageDraw.Draw(img)
-        try:
-            font = ImageFont.truetype("arial.ttf", 64)
-        except OSError:
-            font = ImageFont.load_default()
+        font = pil_font(64)   # a system sans-serif on Windows, macOS or Linux
         for row in range(6):
             d.text((150, 200 + row * 160), f"{text} {i + 1}{row}", fill=0, font=font)
         if skew:

@@ -4,6 +4,7 @@ Tests that run Tesseract are marked ``ocr`` and skipped when Tesseract is not in
 """
 from __future__ import annotations
 
+import re
 import hashlib
 import threading
 from pathlib import Path
@@ -16,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from fixtures import factory
 from zerofigure.ocr import engine, preprocess as pp, tesseract as tz
+from zerofigure.utils.fonts import pil_font
 from zerofigure.workers.pool import run_inline
 from zerofigure.workers.types import OperationError, TaskContext
 
@@ -80,10 +82,7 @@ def test_otsu_threshold_separates_bimodal_histogram():
 def test_estimate_skew_recovers_angle_and_sign(angle):
     img = Image.new("L", (1400, 1800), 255)
     d = ImageDraw.Draw(img)
-    try:
-        font = ImageFont.truetype("arial.ttf", 40)
-    except OSError:
-        font = ImageFont.load_default()
+    font = pil_font(40)
     for row in range(14):
         d.text((120, 150 + row * 100), "The quick brown fox jumps over the lazy dog 1234567", fill=0, font=font)
     rotated = img.rotate(angle, expand=False, fillcolor=255)
@@ -253,7 +252,7 @@ def test_ocr_rotated_page_and_sideways_content(tmp_path, out_dir):
 def test_ocr_image_file_input(tmp_path, out_dir):
     img = Image.new("L", (1700, 2200), 255)
     d = ImageDraw.Draw(img)
-    font = ImageFont.truetype("arial.ttf", 64)
+    font = pil_font(64)
     for row in range(5):
         d.text((150, 200 + row * 160), f"RECEIPT NUMBER {row} TOTAL", fill=0, font=font)
     src = tmp_path / "receipt.png"
@@ -409,7 +408,7 @@ def test_tesseract_version_is_cached_on_disk(tmp_path, monkeypatch):
     monkeypatch.setattr(tz, "_version_cache", {})
     exe = tz.find_tesseract_exe()
     first = tz.tesseract_version(exe)
-    assert first.startswith("5") and cache.is_file()
+    assert re.match(r"^[45]\.", first) and cache.is_file()   # Windows bundles 5.x; some distros ship 4.1
 
     def boom(*a, **k):
         raise AssertionError("tesseract must not be started again")

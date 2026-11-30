@@ -121,12 +121,10 @@ class FontResolver:
 
     def _fallback(self, text: str) -> FontRef | None:
         pymupdf = mupdf()
-        fonts_dir = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+        from zerofigure.utils.fonts import SANS, WIDE_COVERAGE, candidates
         needed = {ord(c) for c in text if not c.isspace()}
-        for fname in FALLBACK_FONT_FILES:
-            p = fonts_dir / fname
-            if not p.is_file():
-                continue
+        # system fonts on Windows, macOS and Linux, Latin first, then wide-coverage fonts for other scripts
+        for p in candidates(FALLBACK_FONT_FILES + SANS + WIDE_COVERAGE):
             try:
                 f = pymupdf.Font(fontfile=str(p))
                 if all(f.has_glyph(cp) for cp in needed):

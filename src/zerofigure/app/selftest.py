@@ -38,9 +38,9 @@ def _make_docs(folder: Path) -> dict[str, Path]:
     scan = pymupdf.open()
     img = Image.new("L", (1700, 2200), 255)
     d = ImageDraw.Draw(img)
-    try:
-        from PIL import ImageFont
-        font = ImageFont.truetype("arial.ttf", 72)
+    try:   # any system sans-serif (Windows, macOS, Linux) or Pillow's scalable built-in font
+        from zerofigure.utils.fonts import pil_font
+        font = pil_font(72)
     except Exception:
         font = None
     d.text((150, 300), "INVOICE TOTAL 2026", fill=0, font=font)

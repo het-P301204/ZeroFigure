@@ -393,9 +393,14 @@ def _fake_verapdf(tmp_path: Path, compliant: bool) -> Path:
         "print(f'<report><validationReport profileName=\"PDF/A-{args[1].upper()} validation profile\" '\n"
         "      f'isCompliant=\"{state}\"><details failedRules=\"{failed}\"/></validationReport></report>')\n",
         encoding="utf-8")
-    bat = tmp_path / "verapdf.bat"
-    bat.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
-    return bat
+    if os.name == "nt":
+        bat = tmp_path / "verapdf.bat"
+        bat.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+        return bat
+    sh = tmp_path / "verapdf"           # macOS / Linux: a shell launcher, like the real veraPDF script
+    sh.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
+    sh.chmod(0o755)
+    return sh
 
 
 @pytest.mark.parametrize("compliant", [True, False])
