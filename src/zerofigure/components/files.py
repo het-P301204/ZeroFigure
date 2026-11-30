@@ -296,10 +296,13 @@ class DropZone(Interactive):
         else:
             p.setPen(qcolor(pal.text_2))
             p.drawText(QRectF(r.left(), cy + 72, r.width(), 20), Qt.AlignmentFlag.AlignCenter, self.subtitle)
-            p.setPen(qcolor(pal.text_3))
-            p.setFont(theme().font(Font.CAPTION))
-            sh = QRectF(r.left(), r.bottom() - 34, r.width(), 20)
-            p.drawText(sh, Qt.AlignmentFlag.AlignCenter, "Processed locally - files never leave this computer")
+            # the footnote sits at the bottom edge; on short zones (small windows, high scaling) it
+            # would run into the subtitle, so it is left out there rather than drawn on top of it
+            if r.bottom() - 34 >= cy + 96:
+                p.setPen(qcolor(pal.text_3))
+                p.setFont(theme().font(Font.CAPTION))
+                sh = QRectF(r.left(), r.bottom() - 34, r.width(), 20)
+                p.drawText(sh, Qt.AlignmentFlag.AlignCenter, "Processed locally - files never leave this computer")
 
     def _paint_compact(self, p: QPainter, r: QRectF, d: float, er: float) -> None:
         pal = theme().p

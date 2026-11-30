@@ -33,8 +33,13 @@ def main() -> int:
     ap.add_argument("--theme", default="dark")
     ap.add_argument("--files", default="", help="semicolon-separated files to load into each tool page")
     ap.add_argument("--shots", default="", help="folder for screenshots of screens with findings")
+    ap.add_argument("--all-shots", action="store_true", help="save a screenshot of every screen, not only failing ones")
     a = ap.parse_args()
     os.environ.setdefault("ZEROFIGURE_DATA_DIR", str(ROOT / "build" / "audit-data"))
+    if os.name == "nt" and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        # the offscreen platform does not see the Windows fonts by itself: without this every label
+        # renders as empty boxes and the audit reports text that "does not fit" everywhere
+        os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts"))
     import multiprocessing
     multiprocessing.freeze_support()
     from PySide6.QtCore import QRect
@@ -150,7 +155,7 @@ def main() -> int:
                 settle(700 if loaded else 250)
                 before = len(findings)
                 audit(f"{size} {key}{' +file' if loaded else ''}", win.centralWidget())
-                if a.shots and len(findings) > before:
+                if a.shots and (len(findings) > before or a.all_shots):
                     os.makedirs(a.shots, exist_ok=True)
                     win.grab().save(os.path.join(a.shots, f"{size}-{key}{'-file' if loaded else ''}.png"))
     uniq = list(dict.fromkeys(findings))

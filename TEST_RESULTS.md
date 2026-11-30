@@ -1,11 +1,20 @@
-# ZeroFigure 1.1.0 - Test results and known limitations
+# ZeroFigure 1.1.1 - Test results and known limitations
 
 All numbers below were measured on the development machine (Windows 11 Home 10.0.26300, AMD Ryzen 7
 6800H, 16 logical processors, 15.3 GB RAM, Python 3.13.17). Nothing here is estimated.
 
+## Layout audit (1.1.1)
+
+`python scripts/ui_audit.py` opens every screen, empty and with a document loaded, at six window sizes
+(960x600, 1097x617, 1280x720, 1366x768, 1536x864, 1920x1080 logical pixels - for example 1920x1080 at 175 %,
+150 % and 125 % scaling) and reports cut-off text, widgets sticking out of their card, squeezed paragraphs and
+sideways scrolling. Result: **0 findings across 21 screens x 6 sizes** (about 70 were found and fixed for
+1.1.1, including the Batch drop area overlapping its own text on short windows). `--shots DIR --all-shots`
+saves a screenshot of every screen for review.
+
 ## Automated test suite
 
-`.\.venv\Scripts\python.exe -m pytest` - **448 passed, 0 failed, 0 skipped** (25 test files, ≈3 min 20 s, run by `scripts\build.ps1`).
+`.\.venv\Scripts\python.exe -m pytest` - **449 passed, 0 failed, 0 skipped** (25 test files, ≈3 min 20 s, run by `scripts\build.ps1`).
 
 | Area | Tests | What is covered |
 |---|---|---|
