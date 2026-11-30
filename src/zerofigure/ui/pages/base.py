@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QScrollArea, QSizePolic
 
 from zerofigure.app.context import ctx
 from zerofigure.components.cards import Card, IconTile
-from zerofigure.components.controls import Button, CheckBox, IconButton, Text
+from zerofigure.components.controls import Button, CheckBox, ElidedText, IconButton, Text
 from zerofigure.components.feedback import InlineAlert, ask_password
 from zerofigure.components.files import PDF_EXT, DropZone, FileCard, FileList
 from zerofigure.motion.engine import fade_in
@@ -44,7 +44,7 @@ class Page(QWidget):
             self.title_label = Text(title, "title", "text")
             tl.addWidget(self.title_label)
             if subtitle:
-                self.subtitle_label = Text(subtitle, "body", "text_2")
+                self.subtitle_label = Text(subtitle, "body", "text_2", wrap=True)
                 tl.addWidget(self.subtitle_label)
             hl.addLayout(tl, 1)
             self.header_actions = QHBoxLayout()
@@ -108,9 +108,9 @@ class SectionCard(Card):
 SAVE_ORIGINAL, SAVE_FOLDER, SAVE_ASK = "original", "folder", "ask"
 
 
-class _ClickText(Text):
+class _ClickText(ElidedText):
     def __init__(self, text: str, role: str, tone: str, on_click=None):
-        super().__init__(text, role, tone)
+        super().__init__(text, role, tone, mode=Qt.TextElideMode.ElideMiddle)   # long folder paths keep both ends
         self._on_click = on_click
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
@@ -309,7 +309,7 @@ class ToolPage(Page):
         self.opts.setContentsMargins(0, 0, 8, 0)
         self.opts.setSpacing(14)
         self.opts_scroll.setWidget(opts_inner)
-        self.opts_scroll.setMinimumWidth(360)
+        self.opts_scroll.setMinimumWidth(300)          # option cards wrap; leaves room for the file list
         cols.addWidget(self.opts_scroll, 4)
         sl.addLayout(cols, 1)
         # action bar

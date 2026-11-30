@@ -168,7 +168,8 @@ class MainWindow(QMainWindow):
             # Windows: custom title bar drawn by the app with a native (snap-aware) frame underneath.
             # macOS/Linux keep the system frame and traffic-light buttons.
             self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
-        self.setMinimumSize(1080, 680)
+        # fits a 1080p screen at 175 % scaling (1097 x 617 logical) and other small/scaled displays
+        self.setMinimumSize(960, 600)
         self.setAcceptDrops(True)
         c = ctx()
         c.window = self
@@ -328,6 +329,21 @@ class MainWindow(QMainWindow):
             if tb.is_caption_point(local):
                 return winframe.HTCAPTION
         return winframe.HTCLIENT
+
+    # ------------------------------------------------------------------ responsive sidebar
+    AUTO_COLLAPSE_BELOW = 1180     # logical px (e.g. 1080p at 150-175 % scaling)
+    AUTO_EXPAND_FROM = 1240
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        sb = getattr(self, "sidebar", None)
+        if sb is None:
+            return
+        w = self.width()
+        if w < self.AUTO_COLLAPSE_BELOW and not sb.collapsed:
+            sb.set_collapsed(True, user=False)
+        elif w >= self.AUTO_EXPAND_FROM and sb.collapsed and not sb.user_choice:
+            sb.set_collapsed(False, user=False)
 
     def changeEvent(self, e):
         if e.type() == QEvent.Type.WindowStateChange:

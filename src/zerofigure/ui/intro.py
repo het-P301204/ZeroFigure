@@ -28,17 +28,28 @@ class IntroOverlay(QWidget):
         if motion().level == "minimal":
             self.deleteLater()
             return
+        self.root.installEventFilter(self)       # follow the window: maximise, restore, DPI change
         self.setGeometry(self.root.rect())
         self.show()
         self.raise_()
         self.setFocus()
         self.t.to(1.0)
 
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if obj is self.root and e.type() in (QEvent.Type.Resize, QEvent.Type.Show):
+            self.setGeometry(self.root.rect())
+            self.raise_()
+        return False
+
     def _tick(self) -> None:
         if self.t.value >= 1.0:
+            self.root.removeEventFilter(self)
             self.hide()
             self.deleteLater()
         else:
+            if self.size() != self.root.size():
+                self.setGeometry(self.root.rect())
             self.update()
 
     def mousePressEvent(self, e):

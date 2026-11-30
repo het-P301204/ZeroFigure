@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout
 
 from zerofigure.app.context import ctx
 from zerofigure.components.cards import Card, ExpandablePanel
-from zerofigure.components.controls import Badge, Skeleton, Text, Toggle
+from zerofigure.components.controls import Badge, ElidedText, Skeleton, Text, Toggle
 from zerofigure.components.feedback import confirm
 from zerofigure.components.files import Thumb
 from zerofigure.motion.engine import AnimatedFloat, fade_in
@@ -30,22 +30,28 @@ class AnalysisCard(Card):
         row.addWidget(self.thumb, 0, Qt.AlignmentFlag.AlignTop)
         right = QVBoxLayout()
         right.setSpacing(4)
-        self.name = Text("", "body_medium", "text")
-        self.name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.name = ElidedText("", "body_medium", "text", mode=Qt.TextElideMode.ElideMiddle)
         right.addWidget(self.name)
         self.grid = QGridLayout()
         self.grid.setHorizontalSpacing(14)
         self.grid.setVerticalSpacing(3)
+        self.grid.setColumnStretch(1, 1)
         right.addLayout(self.grid)
         self.skel = [Skeleton(self, height=12) for _ in range(3)]
         for s in self.skel:
             right.addWidget(s)
-        self.reco = Text("", "caption", "text_2", wrap=True)
-        right.addWidget(self.reco)
         right.addStretch(1)
         row.addLayout(right, 1)
         self.lay.addLayout(row)
+        # the recommendation spans the whole card (under the preview), so it never squeezes into a thin column
+        self.reco = Text("", "caption", "text_2", wrap=True)
+        self.lay.addWidget(self.reco)
         self.setVisible(False)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        # on very narrow layouts (high display scaling) the facts matter more than the preview
+        self.thumb.setVisible(self.width() >= 330)
 
     def show_file(self, path: str) -> None:
         self.setVisible(True)
@@ -80,7 +86,7 @@ class AnalysisCard(Card):
             rows.append(("Fonts", f"{fonts.get('count', 0)} · {human_size(fonts.get('embedded_bytes', 0))}"))
         for i, (k, v) in enumerate(rows):
             self.grid.addWidget(Text(k, "caption", "text_3"), i, 0)
-            self.grid.addWidget(Text(v, "caption", "text", tabular=True), i, 1)
+            self.grid.addWidget(ElidedText(v, "caption", "text"), i, 1)
         reasons = d.get("reasons") or []
         self.reco.setText(reasons[0] if reasons else "")
 
@@ -144,7 +150,7 @@ class CompressPage(ToolPage):
         self.file_list.cardClicked.connect(lambda c: self._select(c.path))
         # third column: output & primary action
         self.output = OutputPanel(self)
-        self.output.setMinimumWidth(260)
+        self.output.setMinimumWidth(240)
         self.output.setMaximumWidth(320)
         self.action_bar.setVisible(False)
         self.output.lay.addWidget(self.out_picker)

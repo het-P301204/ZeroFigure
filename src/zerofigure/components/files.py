@@ -13,7 +13,8 @@ from PySide6.QtGui import QDrag, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from zerofigure.components.base import Interactive, focus_ring, painter
-from zerofigure.components.controls import Badge, IconButton, ProgressBar, STATUS_KIND, STATUS_TEXT, Text
+from zerofigure.components.controls import (Badge, ElidedText, IconButton, ProgressBar, STATUS_KIND, STATUS_TEXT,
+                                            Text)
 from zerofigure.components.icons import paint_icon
 from zerofigure.motion.engine import AnimatedFloat, Ticker, fade_in, motion
 from zerofigure.themes.theme import mix, qcolor, theme, with_alpha
@@ -95,7 +96,7 @@ class DropZone(Interactive):
 
     def set_compact(self, compact: bool) -> None:
         self.compact = compact
-        self.setMinimumHeight(84 if compact else 220)
+        self.setMinimumHeight(84 if compact else getattr(self, "full_min_height", 220))
         self.setMaximumHeight(96 if compact else 16777215)
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
                            QSizePolicy.Policy.Fixed if compact else QSizePolicy.Policy.Expanding)
@@ -309,17 +310,21 @@ class DropZone(Interactive):
         paint_icon(p, "plus" if er < 0.5 else "error", ir.adjusted(9, 9, -9, -9), mix(pal.accent_fg, pal.error, er), 2.0)
         x = ir.right() + 14
         p.setPen(qcolor(pal.text))
+        avail = max(10, int(r.right() - x - 10))
+
+        def fit(text: str) -> str:              # shorten with "…" instead of cutting a word in half
+            return p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, avail)
         p.setFont(theme().font(Font.BODY, Font.SEMIBOLD))
-        p.drawText(QRectF(x, r.center().y() - 19, r.width() - x, 20), Qt.AlignmentFlag.AlignVCenter,
-                   "Release to add" if d > 0.5 else self.compact_title)
+        p.drawText(QRectF(x, r.center().y() - 19, avail, 20), Qt.AlignmentFlag.AlignVCenter,
+                   fit("Release to add" if d > 0.5 else self.compact_title))
         p.setFont(theme().font(Font.CAPTION))
         if self._error_text:
             p.setPen(qcolor(pal.error))
-            p.drawText(QRectF(x, r.center().y() + 1, r.width() - x - 10, 18), Qt.AlignmentFlag.AlignVCenter, self._error_text)
+            p.drawText(QRectF(x, r.center().y() + 1, avail, 18), Qt.AlignmentFlag.AlignVCenter, fit(self._error_text))
         else:
             p.setPen(qcolor(pal.text_2))
-            p.drawText(QRectF(x, r.center().y() + 1, r.width() - x, 18), Qt.AlignmentFlag.AlignVCenter,
-                       self.compact_subtitle)
+            p.drawText(QRectF(x, r.center().y() + 1, avail, 18), Qt.AlignmentFlag.AlignVCenter,
+                       fit(self.compact_subtitle))
 
 
 # ---------------------------------------------------------------------------------- thumbnails
@@ -465,12 +470,12 @@ class FileCard(QWidget):
         lay.addWidget(self.thumb)
         mid = QVBoxLayout()
         mid.setSpacing(3)
-        self.name = Text(os.path.basename(path), "body_medium", "text")
+        self.name = ElidedText(os.path.basename(path), "body_medium", "text", mode=Qt.TextElideMode.ElideMiddle)
         self.name.setToolTip(path)
         self.name.setMinimumWidth(60)
         self.name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         mid.addWidget(self.name)
-        self.meta = Text("", "caption", "text_2", tabular=True)
+        self.meta = ElidedText("", "caption", "text_2")
         self.meta.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         mid.addWidget(self.meta)
         self.progress = ProgressBar(self, height=4)

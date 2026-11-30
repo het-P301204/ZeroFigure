@@ -508,6 +508,10 @@ class EmptyState(QWidget):
             m = Text(message, "body", "text_2", wrap=True)
             m.setAlignment(Qt.AlignmentFlag.AlignCenter)
             m.setMaximumWidth(420)
+            # a wrapped label's own size hint is narrow; ask for a comfortable reading width (it still
+            # shrinks with the card on very small windows)
+            m.setMinimumWidth(min(260, m.fontMetrics().horizontalAdvance(message) + 8))
+            m.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
             lay.addWidget(m, 0, Qt.AlignmentFlag.AlignHCenter)
         if action:
             b = Button(action[0], "plus", "secondary")

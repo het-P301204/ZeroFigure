@@ -111,6 +111,7 @@ class Sidebar(QWidget):
         super().__init__(parent)
         self.setObjectName("Sidebar")
         self.collapsed = collapsed
+        self.user_choice = collapsed          # what the user picked (auto-collapse never overwrites it)
         w0 = Size.SIDEBAR_COLLAPSED if collapsed else Size.SIDEBAR_EXPANDED
         self.width_anim = AnimatedFloat(self, w0, Motion.SIDEBAR, easing="in_out", on_change=self._apply_width)
         self.setFixedWidth(int(w0))
@@ -202,11 +203,14 @@ class Sidebar(QWidget):
         self._order[j].setFocus(Qt.FocusReason.TabFocusReason)
 
     # ------------------------------------------------------------------ collapse
-    def set_collapsed(self, collapsed: bool) -> None:
+    def set_collapsed(self, collapsed: bool, *, user: bool = True) -> None:
+        """``user`` False = automatic (narrow window): applied, but not saved as the user's preference."""
         self.collapsed = collapsed
         self.width_anim.to(Size.SIDEBAR_COLLAPSED if collapsed else Size.SIDEBAR_EXPANDED)
         self._update_tooltips()
-        self.collapsedChanged.emit(collapsed)
+        if user:
+            self.user_choice = collapsed
+            self.collapsedChanged.emit(collapsed)
 
     def toggle(self) -> None:
         self.set_collapsed(not self.collapsed)

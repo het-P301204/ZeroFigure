@@ -225,7 +225,15 @@ class DocumentViewer(QWidget):
             self.fit_mode = mode
             return
         self.fit_mode = mode
+        # fitting to the width never needs sideways scrolling (avoids a stray scrollbar from rounding)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff if mode == "width"
+                                                 else Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         vw = max(100, self.scroll.viewport().width() - MARGIN * 2 - 4)
+        vsb = self.scroll.verticalScrollBar()
+        if mode == "width" and not vsb.isVisible():
+            # fitting to width makes the document taller than the view; reserve the vertical scrollbar
+            # that will then appear, or the page ends up a few pixels too wide (sideways scrolling)
+            vw = max(100, vw - vsb.sizeHint().width())
         vh = max(100, self.scroll.viewport().height() - MARGIN * 2)
         w, h = self.page_sizes[min(self._current_page, len(self.page_sizes) - 1)]
         z = vw / w if mode == "width" else min(vw / w, vh / h)
@@ -243,6 +251,7 @@ class DocumentViewer(QWidget):
         z = max(0.1, min(6.0, z))
         if not keep_fit:
             self.fit_mode = None
+            self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)   # zoomed in: pan
         self._syncing = _from_sync
         if animate:
             self.zoom_anim.set(self.zoom)

@@ -12,7 +12,7 @@ from zerofigure.app.context import ctx
 from zerofigure.components.base import Interactive, focus_ring, painter
 from zerofigure.components.cards import Card, StatCard
 from zerofigure.components.charts import BarChart
-from zerofigure.components.controls import Badge, Button, STATUS_KIND, STATUS_TEXT, Text
+from zerofigure.components.controls import Badge, Button, ElidedText, STATUS_KIND, STATUS_TEXT, Text
 from zerofigure.components.feedback import EmptyState, confirm
 from zerofigure.components.files import DropZone, PDF_EXT
 from zerofigure.components.icons import paint_icon
@@ -103,7 +103,7 @@ class ActivityRow(QWidget):
                                "error" if row["status"] == "failed" else "accent"))
         texts = QVBoxLayout()
         texts.setSpacing(1)
-        name = Text(row.get("input_name") or "-", "small", "text")
+        name = ElidedText(row.get("input_name") or "-", "small", "text", mode=Qt.TextElideMode.ElideMiddle)
         name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         texts.addWidget(name)
         sub = f"{item.label if item else row.get('tool')} · {ago(row['ts'])}"
@@ -138,7 +138,10 @@ class DashboardPage(Page):
         for i, w in enumerate((self.s_processed, self.s_saved, self.s_avg, self.s_ok)):
             stats.addWidget(w, 0, i)
         self.body_layout.addLayout(stats)
+        self.stats_grid = stats
+        self._narrow: bool | None = None
         mid = QHBoxLayout()
+        self.mid_row = mid
         mid.setSpacing(16)
         drop_card = Card(padding=14)
         self.drop = DropZone(drop_card, exts=PDF_EXT, title="Drop PDFs to compress",
@@ -156,6 +159,7 @@ class DashboardPage(Page):
         mid.addWidget(tools_card, 2)
         self.body_layout.addLayout(mid)
         low = QHBoxLayout()
+        self.low_row = low
         low.setSpacing(16)
         self.chart_card = Card(padding=18)
         hh = QHBoxLayout()
@@ -209,10 +213,33 @@ class DashboardPage(Page):
         clear_btn.clicked.connect(self._clear_history)
         pl.addWidget(clear_btn)
         privacy.lay.addLayout(pl)
+        self.privacy_row = pl
         self.body_layout.addWidget(privacy)
         self.body_layout.addStretch(1)
         self._entered = False
         c.jobs.taskFinished.connect(lambda *_: self.refresh(animate=True) if self.isVisible() else None)
+
+    # ------------------------------------------------------------------ responsive layout
+    NARROW_BELOW = 900      # page width (logical px) under which cards stack instead of sitting side by side
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._reflow()
+
+    def _reflow(self) -> None:
+        from PySide6.QtWidgets import QBoxLayout
+        narrow = self.width() < self.NARROW_BELOW
+        if narrow == self._narrow:
+            return
+        self._narrow = narrow
+        cards = (self.s_processed, self.s_saved, self.s_avg, self.s_ok)
+        for w in cards:
+            self.stats_grid.removeWidget(w)
+        for i, w in enumerate(cards):
+            self.stats_grid.addWidget(w, *((i // 2, i % 2) if narrow else (0, i)))
+        d = QBoxLayout.Direction.TopToBottom if narrow else QBoxLayout.Direction.LeftToRight
+        for row in (self.mid_row, self.low_row, self.privacy_row):
+            row.setDirection(d)
 
     def on_enter(self, **kwargs) -> None:
         first = not self._entered

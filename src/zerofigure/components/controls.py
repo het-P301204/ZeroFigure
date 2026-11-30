@@ -94,6 +94,41 @@ class Text(QLabel):
         self.setStyleSheet(f"color: {css(color)}; background: transparent;")
 
 
+class ElidedText(Text):
+    """Single-line text that shortens itself with "…" when space runs out (instead of being cut off).
+    The full text stays available as the tooltip."""
+
+    elides = True
+
+    def __init__(self, text: str = "", role: str = "body", tone: str = "text", parent: QWidget | None = None,
+                 *, mode: Qt.TextElideMode = Qt.TextElideMode.ElideRight):
+        self._full = text
+        self._mode = mode
+        super().__init__(text, role, tone, parent)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(40)
+
+    def setText(self, text: str) -> None:
+        self._full = text
+        self._elide()
+
+    def full_text(self) -> str:
+        return self._full
+
+    def _elide(self) -> None:
+        avail = max(10, self.contentsRect().width() - 2 * self.margin())
+        QLabel.setText(self, self.fontMetrics().elidedText(self._full, self._mode, avail))
+
+    def _apply(self) -> None:
+        super()._apply()
+        if hasattr(self, "_full"):
+            self._elide()
+
+    def resizeEvent(self, e):
+        QLabel.resizeEvent(self, e)
+        self._elide()
+
+
 def text_width(font, s: str) -> float:
     return QFontMetricsF(font).horizontalAdvance(s)
 

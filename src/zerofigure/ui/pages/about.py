@@ -129,14 +129,14 @@ class AboutPage(Page):
             "ZeroFigure is free software under the GNU Affero General Public License v3.0. It is provided as is, "
             "without warranty. Read the documents below in the app; nothing is fetched from the internet.",
             "body", "text_2", wrap=True))
-        brow = QHBoxLayout()
-        brow.setSpacing(6)
+        from zerofigure.components.flow import FlowLayout
+        links = QWidget()
+        brow = FlowLayout(links, spacing=6)          # wraps onto a second line on narrow windows
         for label, fname in LEGAL_DOCS:
             b = Button(label, "file", "ghost", small=True)
             b.clicked.connect(lambda _=False, t=label, f=fname: show_document(self.window(), t, f))
             brow.addWidget(b)
-        brow.addStretch(1)
-        legal.lay.addLayout(brow)
+        legal.lay.addWidget(links)
         self.body_layout.addWidget(legal)
         # version and component details are kept out of the way until asked for
         from zerofigure.components.cards import ExpandablePanel

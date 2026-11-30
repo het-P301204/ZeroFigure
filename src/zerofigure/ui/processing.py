@@ -15,7 +15,8 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QScrollArea, QSizePolicy
 from zerofigure.components.base import painter
 from zerofigure.components.cards import Card
 from zerofigure.components.charts import SizeBars
-from zerofigure.components.controls import (Badge, Button, IconButton, ProgressBar, STATUS_KIND, STATUS_TEXT, Text)
+from zerofigure.components.controls import (Badge, Button, ElidedText, IconButton, ProgressBar, STATUS_KIND,
+                                            STATUS_TEXT, Text)
 from zerofigure.components.feedback import InlineAlert, announce
 from zerofigure.components.icons import paint_icon
 from zerofigure.motion.engine import AnimatedFloat, fade_in, stagger_fade
@@ -224,7 +225,7 @@ class OutputRow(Card):
         row.addWidget(th)
         texts = QVBoxLayout()
         texts.setSpacing(1)
-        name = Text(os.path.basename(path), "small", "text")
+        name = ElidedText(os.path.basename(path), "small", "text", mode=Qt.TextElideMode.ElideMiddle)
         name.setToolTip(path)
         name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         texts.addWidget(name)
