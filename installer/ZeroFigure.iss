@@ -54,6 +54,11 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 Name: "contextmenu"; Description: "Add ""Compress / Protect / Open with ZeroFigure"" to the PDF right-click menu"; GroupDescription: "Windows integration (optional, reversible):"; Flags: unchecked
 Name: "openwith"; Description: "Show ZeroFigure in ""Open with"" for PDF files (your default PDF app is not changed)"; GroupDescription: "Windows integration (optional, reversible):"; Flags: unchecked
 
+[InstallDelete]
+; Clear the previous version's bundled runtime before copying the new one, so files a newer build no longer
+; ships (for example an older library's metadata) do not linger after an upgrade. No user data lives here.
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
 Source: "..\dist\ZeroFigure\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
